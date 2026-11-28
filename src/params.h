@@ -137,6 +137,7 @@ enum ParamId {
     VcGrowl,        // % rough, irregular rattle (monsters, orcs, dragons)
     VcWhisper,      // % breathy/whispered (random phase in the formant shifter)
     GateWordStarts, // 1 = open early for words that start with a hiss (s, f, h), confirmed by your voice within 150 ms
+    NoiseKeepConsonants, // 1 = Noise Removal lets "s", "sh", "f" through while you talk (RNNoise tends to remove them)
     PARAM_COUNT
 };
 
@@ -278,6 +279,7 @@ inline constexpr ParamDef kParams[PARAM_COUNT] = {
     {"vcGrowl",        0,     0,    100},
     {"vcWhisper",      0,     0,    100},
     {"gateWordStarts", 1,     0,    1},
+    {"noiseKeepConsonants", 1, 0,   1},
 };
 
 } // namespace mf
@@ -292,6 +294,6 @@ constexpr bool keyIs(int id, const char *k) {
 static_assert(keyIs(InputGain, "inputGain") && keyIs(GateAdded, "gateAdded") && keyIs(GateTiltDir, "gateTiltDir") &&
               keyIs(AutoLevelSpeed, "autoLevelSpeed") && keyIs(CompMakeup, "compMakeup") && keyIs(VcMix, "vcMix") &&
               keyIs(Eq5Q, "eq5Q") && keyIs(ToneAir, "toneAir") && keyIs(PluginsOn, "pluginsOn") && keyIs(ReverbMix, "reverbMix") &&
-              keyIs(Bypass, "bypass") && keyIs(Mute, "mute") && keyIs(GateAdaptive, "gateAdaptive") && keyIs(GateVadThreshold, "gateVadThreshold") && keyIs(LowCutPlosive, "lowCutPlosive") && keyIs(BreathAmount, "breathAmount") && keyIs(VcWhisper, "vcWhisper") && keyIs(GateWordStarts, "gateWordStarts"),
+              keyIs(Bypass, "bypass") && keyIs(Mute, "mute") && keyIs(GateAdaptive, "gateAdaptive") && keyIs(GateVadThreshold, "gateVadThreshold") && keyIs(LowCutPlosive, "lowCutPlosive") && keyIs(BreathAmount, "breathAmount") && keyIs(VcWhisper, "vcWhisper") && keyIs(GateWordStarts, "gateWordStarts") && keyIs(NoiseKeepConsonants, "noiseKeepConsonants"),
               "kParams rows are out of step with the ParamId enum");
 } // namespace mf

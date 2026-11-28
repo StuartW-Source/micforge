@@ -16,5 +16,8 @@ DenoiseState *create();
 void destroy(DenoiseState *st);
 float processFrame(DenoiseState *st, float *out, const float *in); // 480 samples, returns voice probability
 constexpr int kFrameSize = 480;
+// How many samples processFrame()'s output lags its input (480 or 960 depending on the RNNoise version).
+// Measured once with a synthetic voice; call it outside the audio thread. 480 if unavailable.
+int latencySamples();
 
 } // namespace mf::rnnoise

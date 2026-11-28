@@ -1,6 +1,7 @@
 // Offline sanity test for the voice chain: feeds synthetic signals and checks behaviour.
 // Build: g++ -std=c++20 -O2 -Isrc tests/dsp_test.cpp src/optional/rnnoise_api.cpp -ldl -o dsp_test && ./dsp_test
 #include "dsp.h"
+#include "optional/rnnoise_api.h"
 #include "levels.h"
 #include "separation.h"
 #include "spectrum.h"
@@ -780,6 +781,17 @@ int main() {
         auto env = peakEnvelope(x.data(), x.size(), 400);
         check(env.size() == 400 && env[0] == 1.0f && env[399] > 0.25f, "levels: waveform envelope", env[399]);
         check(!analyseLevels(x.data(), 1000, 48000).valid, "levels: too-short take is rejected", 0);
+    }
+    if (mf::rnnoise::available()) { // Noise Removal: the untouched path is delayed exactly like RNNoise's output
+        const auto v = synthVoice(48000 * 3, 0.3f, 0.3);
+        std::vector<float> in(v.size() * 2); for (size_t i = 0; i < v.size(); ++i) in[2 * i] = v[i];
+        auto best = [&](const std::vector<float> &y) { double bc = -1; int bd = 0;
+            for (int d = 0; d < 2000; ++d) { double c = 0, a = 0, b = 0; for (size_t i = 24000; i + 2000 < v.size(); i += 3) { c += double(v[i]) * y[i + size_t(d)]; a += double(v[i]) * v[i]; b += double(y[i + size_t(d)]) * y[i + size_t(d)]; }
+                if (c / std::sqrt(a * b + 1e-20) > bc) { bc = c / std::sqrt(a * b + 1e-20); bd = d; } } return bd; };
+        Params wet; allOff(wet); wet.set(NoiseAdded, 1); wet.set(NoiseOn, 1); wet.set(NoiseAmount, 100);
+        Params dry; allOff(dry); dry.set(NoiseAdded, 1); dry.set(NoiseOn, 1); dry.set(NoiseAmount, 0);
+        const int dw = best(run(wet, in)), dd = best(run(dry, in));
+        check(std::abs(dw - dd) <= 2, "noise removal: untouched and denoised paths line up (samples apart)", std::abs(dw - dd));
     }
     { // Word-start rescue: a word that starts with a hiss ("s") passes even when the gate listens to the bass
       // of the voice and checks closeness; a click, and a long hiss with no voice after it, don't.
