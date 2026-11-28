@@ -480,6 +480,11 @@ class VoiceChain {
 public:
     explicit VoiceChain(float sampleRate = 48000) : fs(sampleRate), rev(sampleRate) {
         vc.fs = fs; vc.shifter.setRate(fs); // allocate here, never on the audio thread
+        bbAtk = onePole(0.3f, fs); bbRel = onePole(10.0f, fs); bbFall = onePole(50.0f, fs);
+        bbRise = std::pow(10.0f, 6.0f / 20.0f / fs); // the room level may rise 6 dB per second
+        farHoldSamples = int(0.4f * fs); rescueSustain = int(0.020f * fs); rescueMaxSamples = int(0.150f * fs);
+        farCancelSamples = int(0.050f * fs);
+        zcCoef = 1.0f - onePole(10.0f, fs);
         denoise = mf::rnnoise::create(); // nullptr if rnnoise isn't installed: the stage passes audio through
         vadState = mf::rnnoise::create(); // voice detector for the gate when Noise Removal isn't running
     }
@@ -528,6 +533,7 @@ private:
         det.reset();
         tilt.reset();
         gateIsOpen = false; gateHoldLeft = 0; gateGainDb = 0;
+        bbEnv = 0; bbFloor = 1.0f; farLeft = 0; rescueRun = 0; rescueLeft = 0; rescueAllowed = false; rescueClosing = false; rescueFired = false; farRun = 0; zcRate = 0;
         gDelay.fill(0); gPos = 0;
         vIn.fill(0); vOut.fill(0); vPos = 0; vadHold = 0;
         frameMax = 0; frameCount = 0; swSum = swSq = 0; swFrames = 0; swHead = swCount = 0; floorValid = false;
@@ -713,10 +719,51 @@ private:
                     voiceOk = vadHold > 0;
                 }
                 const bool closeOpen = !closeCheck || (tiltBrighter ? tilt.below(tiltOpenPow) : tilt.above(tiltOpenPow));
+
+                // Word-start rescue. Words that start with a hiss ("s", "f", "h", "sh", "th") have almost no
+                // bass, so a detector tuned to the bass of your voice, and the closeness check, only react
+                // once the vowel arrives, 30-80 ms in. Instead: when a hiss (treble 10 dB above bass, noise-like)
+                // jumps well above the room and lasts 20 ms (longer than a click or a key press), open
+                // provisionally. A close voice must confirm within 150 ms, or the gate closes again quickly; a
+                // voice that isn't close ends it at once. Not used for 400 ms after someone else's voice was heard.
+                {
+                    const float a = std::fabs(listen);
+                    // Zero-crossing rate (~10 ms): a hiss crosses zero thousands of times a second, vowels far less.
+                    const bool sign = listen >= 0.0f;
+                    zcRate += zcCoef * ((sign != zcLast ? fs : 0.0f) - zcRate);
+                    zcLast = sign;
+                    bbEnv = a > bbEnv ? bbAtk * bbEnv + (1 - bbAtk) * a : bbRel * bbEnv + (1 - bbRel) * a;
+                    bbFloor = bbEnv < bbFloor ? bbFall * bbFloor + (1 - bbFall) * bbEnv : std::min(bbFloor * bbRise, 1.0f);
+                    bbFloor = std::max(bbFloor, 1e-6f);
+                    if (!gateIsOpen && env > effOpenLin && !closeOpen) farLeft = farHoldSamples;
+                    else if (farLeft > 0) --farLeft;
+                    const bool loud = bbEnv > bbFloor * kRescueRatio && wordStartRescue;
+                    if (loud) {
+                        if (rescueRun == 0) rescueAllowed = farLeft == 0 && !gateIsOpen && voiceOk;
+                        ++rescueRun;
+                    } else {
+                        rescueRun = 0;
+                    }
+                    // Only for hiss-like sounds (treble at least 10 dB above bass): a voice's vowels go through
+                    // the normal checks.
+                    if (rescueAllowed && !rescueFired && rescueRun >= rescueSustain && !gateIsOpen && tilt.below(0.1f) && zcRate > 5000.0f) {
+                        rescueLeft = rescueMaxSamples; rescueFired = true; farRun = 0;
+                    }
+                    if (!loud) rescueFired = false;
+                    // It turned into a voice that isn't close (someone else): stop. 50 ms of "far" in a row, because
+                    // the closeness measure lags ~25 ms behind, so your own hiss turning into a vowel reads "far" briefly.
+                    if (rescueLeft > 0) {
+                        farRun = env > effOpenLin && !closeOpen ? farRun + 1 : 0;
+                        if (farRun >= farCancelSamples) { rescueLeft = 0; rescueClosing = true; }
+                    }
+                }
                 float target;
                 if (env > effOpenLin && closeOpen && voiceOk) {
                     gateIsOpen = true;
                     gateHoldLeft = gateHoldSamples;
+                    rescueLeft = 0; // confirmed: an ordinary opening from here on
+                } else if (rescueLeft > 0) {
+                    if (--rescueLeft == 0) rescueClosing = true; // never confirmed: close quickly
                 } else if (env < effCloseLin) {
                     if (gateHoldLeft > 0) --gateHoldLeft;
                     else gateIsOpen = false;
@@ -728,15 +775,16 @@ private:
                     if (gateHoldLeft > 0) --gateHoldLeft;
                     else gateIsOpen = false;
                 }
-                const int reason = gateIsOpen ? 5 : env > effOpenLin && !closeOpen ? 4 : env > effOpenLin && !voiceOk ? 3
+                const bool provisional = rescueLeft > 0 && !gateIsOpen;
+                const int reason = gateIsOpen || provisional ? 5 : env > effOpenLin && !closeOpen ? 4 : env > effOpenLin && !voiceOk ? 3
                                  : env > gateOpenLin ? 2 : 1;
                 gateReasonMax = std::max(gateReasonMax, reason);
-                if (gateIsOpen) target = 0.0f;
+                if (gateIsOpen || provisional) { target = 0.0f; rescueClosing = false; }
                 else if (expander) target = std::max(gateRangeDb, (linToDb(env) - gateThrDb) * (gateRatio - 1.0f));
                 else target = gateRangeDb;
-                anyOpen |= gateIsOpen;
+                anyOpen |= gateIsOpen || provisional;
 
-                const float c = target > gateGainDb ? gAtk : gRel;
+                const float c = target > gateGainDb ? gAtk : (rescueClosing ? gRescueRel : gRel);
                 gateGainDb = target + (gateGainDb - target) * c;
                 gateRed = std::max(gateRed, -gateGainDb);
                 x = fGate.apply(x, delayed * dbToLin(gateGainDb));
@@ -939,6 +987,8 @@ private:
         gLookahead = std::clamp(int(std::max(p.get(GateLookahead), useVad ? 20.0f : 0.0f) * 0.001f * fs), 0, kGateSize - 1);
         gAtk = onePole(p.get(GateAttack) / 2.2f, fs);
         gRel = onePole(p.get(GateRelease) / 2.2f, fs);
+        gRescueRel = onePole(40.0f / 2.2f, fs);
+        wordStartRescue = p.get(GateWordStarts) > 0.5f;
 
         fComp.set(active(CompAdded, CompOn), jump, fs);
         cThr = p.get(CompThreshold);
@@ -1042,6 +1092,14 @@ private:
     int gateHoldSamples = 0, gateHoldLeft = 0;
     float gAtk = 0, gRel = 0, gateGainDb = 0;
     bool gateIsOpen = false;
+    // Word-start rescue (see the gate). Full-range envelope and its room level, both on the gate's input.
+    static constexpr float kRescueRatio = 20.0f; // 26 dB above the room
+    float bbEnv = 0, bbFloor = 1.0f, bbAtk = 0, bbRel = 0, bbFall = 0, bbRise = 1, gRescueRel = 0;
+    int farLeft = 0, farHoldSamples = 19200, rescueRun = 0, rescueSustain = 960, rescueLeft = 0, rescueMaxSamples = 7200;
+    int farRun = 0, farCancelSamples = 2400;
+    float zcRate = 0, zcCoef = 0.0021f;
+    bool zcLast = false;
+    bool rescueAllowed = false, rescueClosing = false, rescueFired = false, wordStartRescue = true;
     int gateReasonMax = 0;
     // AI voice detector for the gate (optional).
     DenoiseState *vadState = nullptr;
