@@ -2,7 +2,7 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
-## [Unreleased]
+## [0.3.1] - 2026-11-28
 
 ### Fixed
 - **Words starting with a hiss ("s", "f", "sh", "th") lost their start** when Setup had tuned the Voice Gate to
