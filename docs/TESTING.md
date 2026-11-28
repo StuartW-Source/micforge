@@ -98,3 +98,17 @@ exercise Setup profiles).
 ## Gaps (planned)
 CI (GitHub Actions), QML/controller tests (including keyboard navigation), settings-migration tests, measured latency/CPU/xruns,
 voice-isolation false-accept/false-reject on licensed recorded fixtures, Windows runs of the DSP tests.
+
+## Audit tools for word starts and in-sentence losses (2026-11-28)
+
+`tests/replay_mictest.cpp` replays a Mic Test export through the saved settings (local only):
+- per phrase start: dB lost in the first 60 ms and the next 150 ms, vs the gate off and Noise Removal off;
+- `inside sentences`: how often the gate turns speech down in the middle of phrases (`REPLAY_LIST=1` lists
+  the frames);
+- `REPLAY_PREROLL=<s>` prepends room tone, to tell start-up effects from steady behaviour.
+
+Findings on the 2026-11-27 take: the gate cost nothing inside voiced speech; its in-sentence "reductions" were
+breaths and clicks between phrases (AI voice probability ~0). Real losses were hissy word starts (gate) and
+hissy consonants inside words (RNNoise); both fixed, see CHANGELOG. Chain CPU: 1.1% of a core with the user's
+settings, worst block 123 µs of 5333 µs. ASan/UBSan: all suites and every page clean.
+

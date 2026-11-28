@@ -2,6 +2,27 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
+## [0.3.1] - 2026-11-28
+
+### Fixed
+- **Words starting with a hiss ("s", "f", "sh", "th") lost their start** when Setup had tuned the Voice Gate to
+  the bass of your voice: the gate only opened at the vowel, 30-80 ms in. New **Protect word starts** (on by
+  default): a hiss well above the room that lasts longer than a click opens the gate at once; your voice must
+  follow within 150 ms. On a user's recording, a word that lost 20 dB over its first 60 ms now loses nothing to
+  the gate, and no other sound got through.
+- **Noise Removal turned "s", "sh" and "f" sounds inside words down** by up to 33 dB. New **Keep s, sh and f
+  sounds** (on by default) lets them through while you're talking; on the same recording the worst cut inside
+  speech went from 33 dB to 10 dB.
+- **Noise Removal's Strength below 100% sounded phasey.** RNNoise delays its output by 20 ms more than
+  MicForge assumed, so the original and cleaned sound were mixed 20 ms apart. The delay is now measured at
+  start-up and the two are lined up.
+- A plugin's editor-window check could answer "no" when asked through the general plugin interface.
+- If the log file couldn't be reopened after rotating, logging stopped silently; it now says so.
+
+### Changed
+- Meters refresh twice a second instead of 30 times while the window is hidden in the tray.
+- Removed three unused UI components.
+
 ## [0.3.0] - 2026-11-27
 
 ### Added

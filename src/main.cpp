@@ -162,6 +162,8 @@ int main(int argc, char *argv[]) {
         return 2;
     }
     QObject::connect(&instance, &startup::SingleInstance::showRequested, window, [window] { showWindow(window); });
+    QObject::connect(window, &QWindow::visibleChanged, &controller, &Controller::setUiVisible);
+    controller.setUiVisible(window->isVisible());
 
     // ---- tray icon, so processing keeps running with the window closed
     QSystemTrayIcon tray(QIcon::fromTheme("micforge", QIcon(":/icons/micforge.svg")));

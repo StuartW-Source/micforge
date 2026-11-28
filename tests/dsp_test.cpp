@@ -1,12 +1,14 @@
 // Offline sanity test for the voice chain: feeds synthetic signals and checks behaviour.
 // Build: g++ -std=c++20 -O2 -Isrc tests/dsp_test.cpp src/optional/rnnoise_api.cpp -ldl -o dsp_test && ./dsp_test
 #include "dsp.h"
+#include "optional/rnnoise_api.h"
 #include "levels.h"
 #include "separation.h"
 #include "spectrum.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 using namespace mf;
@@ -779,6 +781,70 @@ int main() {
         auto env = peakEnvelope(x.data(), x.size(), 400);
         check(env.size() == 400 && env[0] == 1.0f && env[399] > 0.25f, "levels: waveform envelope", env[399]);
         check(!analyseLevels(x.data(), 1000, 48000).valid, "levels: too-short take is rejected", 0);
+    }
+    if (mf::rnnoise::available()) { // Noise Removal: the untouched path is delayed exactly like RNNoise's output
+        const auto v = synthVoice(48000 * 3, 0.3f, 0.3);
+        std::vector<float> in(v.size() * 2); for (size_t i = 0; i < v.size(); ++i) in[2 * i] = v[i];
+        auto best = [&](const std::vector<float> &y) { double bc = -1; int bd = 0;
+            for (int d = 0; d < 2000; ++d) { double c = 0, a = 0, b = 0; for (size_t i = 24000; i + 2000 < v.size(); i += 3) { c += double(v[i]) * y[i + size_t(d)]; a += double(v[i]) * v[i]; b += double(y[i + size_t(d)]) * y[i + size_t(d)]; }
+                if (c / std::sqrt(a * b + 1e-20) > bc) { bc = c / std::sqrt(a * b + 1e-20); bd = d; } } return bd; };
+        Params wet; allOff(wet); wet.set(NoiseAdded, 1); wet.set(NoiseOn, 1); wet.set(NoiseAmount, 100);
+        Params dry; allOff(dry); dry.set(NoiseAdded, 1); dry.set(NoiseOn, 1); dry.set(NoiseAmount, 0);
+        const int dw = best(run(wet, in)), dd = best(run(dry, in));
+        check(std::abs(dw - dd) <= 2, "noise removal: untouched and denoised paths line up (samples apart)", std::abs(dw - dd));
+    }
+    { // Word-start rescue: a word that starts with a hiss ("s") passes even when the gate listens to the bass
+      // of the voice and checks closeness; a click, and a long hiss with no voice after it, don't.
+        const int L = 48000 * 3; unsigned seed = 7;
+        auto noise = [&] { seed = seed * 1664525u + 1013904223u; return float(seed >> 8) / float(1u << 24) * 2.0f - 1.0f; };
+        Biquad hissHp; hissHp.set(Biquad::HP, 48000, 3500, 0.7071);
+        const auto vowel = synthVoice(48000, 0.25f);
+        auto scene = [&](int hissMs, bool withVowel) {
+            std::vector<float> mono(static_cast<size_t>(L));
+            for (auto &x : mono) x = 0.001f * noise();                         // room, -60 dBFS
+            const int at = 48000, hissN = hissMs * 48;
+            for (int i = 0; i < hissN; ++i) mono[size_t(at + i)] += 0.08f * hissHp.process(noise());
+            if (withVowel) for (int i = 0; i < 24000; ++i) mono[size_t(at + hissN + i)] += vowel[size_t(i + 6000)];
+            std::vector<float> in(static_cast<size_t>(L) * 2); for (int i = 0; i < L; ++i) in[2 * size_t(i)] = mono[size_t(i)];
+            return in;
+        };
+        auto gateParams = [](Params &g, bool rescue) {
+            allOff(g); g.set(GateOn, 1); g.set(GateFocus, 1); g.set(GateScLow, 20); g.set(GateScHigh, 150); g.set(GateThreshold, -40);
+            g.set(GateRange, -50); g.set(GateCloseCheck, 1); g.set(GateTilt, 4); g.set(GateWordStarts, rescue ? 1 : 0);
+        };
+        // dB lost over the hiss (first 80 ms of the word) vs the gate off
+        auto hissLoss = [&](const std::vector<float> &in, bool rescue, int ms) {
+            Params ref; allOff(ref); Params g; gateParams(g, rescue);
+            const auto a = run(ref, in), b = run(g, in);
+            const int from = 48000, to = 48000 + ms * 48;
+            return rmsDb(a, from, to) - rmsDb(b, from, to);
+        };
+        const auto word = scene(80, true);
+        const double without = hissLoss(word, false, 80), with = hissLoss(word, true, 80);
+        check(without > 10, "word start: without the rescue the gate cuts a hissy word start (dB)", without);
+        check(with < 3, "word start: the rescue lets the hiss at the start of the word through (dB lost)", with);
+        const auto click = scene(8, false);
+        check(hissLoss(click, true, 60) > 30, "word start: a click doesn't open the gate (dB down)", hissLoss(click, true, 60));
+        // 400 ms of hiss and no voice: let in at most briefly, then closed
+        const auto spray = scene(400, false);
+        Params g; gateParams(g, true); Params ref; allOff(ref);
+        const auto ys = run(g, spray), yr = run(ref, spray);
+        const double late = rmsDb(yr, 48000 + 250 * 48, 48000 + 400 * 48) - rmsDb(ys, 48000 + 250 * 48, 48000 + 400 * 48);
+        check(late > 30, "word start: a long hiss with no voice is closed again within 250 ms (dB down)", late);
+        { // Someone across the room says a word starting with "s": their voice has no close-up bass.
+            Biquad thin1, thin2; thin1.set(Biquad::HP, 48000, 400, 0.7071); thin2.set(Biquad::HP, 48000, 400, 0.7071);
+            std::vector<float> mono(static_cast<size_t>(L));
+            for (auto &x : mono) x = 0.001f * noise();
+            for (int i = 0; i < 80 * 48; ++i) mono[size_t(48000 + i)] += 0.05f * hissHp.process(noise());
+            for (int i = 0; i < 24000; ++i) mono[size_t(48000 + 80 * 48 + i)] += 1.5f * thin2.process(thin1.process(vowel[size_t(i + 6000)]));
+            std::vector<float> in(static_cast<size_t>(L) * 2); for (int i = 0; i < L; ++i) in[2 * size_t(i)] = mono[size_t(i)];
+            Params gf; gateParams(gf, std::getenv("NORESCUE") == nullptr); Params rf; allOff(rf);
+            const auto a = run(rf, in), b = run(gf, in);
+            if (std::getenv("DEBUGWS")) for (int t = -20; t < 600; t += 20) std::printf("   %4d ms  in %6.1f  out %6.1f\n", t, rmsDb(a, 48000 + t * 48, 48000 + (t + 20) * 48), rmsDb(b, 48000 + t * 48, 48000 + (t + 20) * 48));
+            const int from = 48000 + 250 * 48, to = 48000 + 500 * 48;
+            const double down = rmsDb(a, from, to) - rmsDb(b, from, to);
+            check(down > 25, "word start: another person's word starting with a hiss is kept out after 250 ms (dB down)", down);
+        }
     }
     { // Voice Changer: pitch and voice size (formants) move independently; loudness stays put.
         // A wide pitch glide (66-174 Hz) so the long-term spectrum shows the formants, not single harmonics.

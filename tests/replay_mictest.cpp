@@ -8,6 +8,7 @@
 #include "dsp.h"
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstring>
 #include <cstdio>
 #include <fstream>
@@ -56,6 +57,16 @@ int main(int, char **argv) {
     std::ifstream conf(argv[1]); std::string line; bool inP = false;
     while (std::getline(conf, line)) { if (!line.empty() && line[0] == '[') inP = line == "[params]"; else if (inP) { auto eq = line.find('='); if (eq != std::string::npos) user[line.substr(0, eq)] = std::stod(line.substr(eq + 1)); } }
     auto raw = loadWav(argv[2]), proc = loadWav(argv[3]);
+    if (const char *pr = std::getenv("REPLAY_PREROLL")) {
+        // Prepend N seconds of the take's own room tone (its quietest 0.5 s, looped), to tell start-up effects
+        // from steady behaviour. The exported processed file is shifted to match.
+        size_t best = 0; double be = 1e9;
+        for (size_t i = 0; i + 24000 < raw.size(); i += 4800) { double e = 0; for (size_t k = 0; k < 24000; ++k) e += double(raw[i + k]) * raw[i + k]; if (e < be) { be = e; best = i; } }
+        const size_t n = size_t(std::atof(pr) * 48000);
+        std::vector<float> pre(n), preP(n, 0.0f);
+        for (size_t i = 0; i < n; ++i) { const size_t k = i % 48000; pre[i] = raw[best + (k < 24000 ? k : 47999 - k)]; }
+        raw.insert(raw.begin(), pre.begin(), pre.end()); proc.insert(proc.begin(), preP.begin(), preP.end());
+    }
     // Sanity: my replay vs what MicForge actually produced.
     auto mine = run(raw, {});
     const size_t dm = delayOf(raw, mine), dp = delayOf(raw, proc);
@@ -93,6 +104,29 @@ int main(int, char **argv) {
         return out;
     };
     auto a1 = per({}), a2 = per({{GateOn, 0}}), a3 = per({{NoiseOn, 0}});
+    {
+        // Inside speech: 10 ms frames within phrases (reference level within 25 dB of the speech peaks, and speech
+        // in the surrounding 300 ms), compared with the gate off. Counts how often the gate turns speech down.
+        auto on = run(raw, {}), off = run(raw, {{GateOn, 0}});
+        const size_t d1 = delayOf(raw, on), d2 = delayOf(raw, off);
+        auto f = [](const std::vector<float> &y, size_t sh) { std::vector<double> v; for (size_t i = 0; i + 480 + sh <= y.size(); i += 480) { double e = 0; for (size_t k = 0; k < 480; ++k) e += double(y[i + k + sh]) * y[i + k + sh]; v.push_back(10 * std::log10(e / 480 + 1e-14)); } return v; };
+        auto fo = f(on, d1), ff = f(off, d2), fr10 = f(raw, 0);
+        std::vector<double> srt = fr10; std::sort(srt.begin(), srt.end()); const double pk = srt[srt.size() * 95 / 100];
+        int n = 0, gt1 = 0, gt3 = 0, gt10 = 0; double worst = 0, worstAt = 0, sum = 0;
+        const size_t m = std::min({fo.size(), ff.size(), fr10.size()});
+        for (size_t i = 30; i + 30 < m; ++i) {
+            if (fr10[i] < pk - 25) continue;
+            bool before = false, after = false;
+            for (size_t k = 1; k <= 30; ++k) { if (fr10[i - k] > pk - 25) before = true; if (fr10[i + k] > pk - 25) after = true; }
+            if (!(before && after)) continue; // only the middle of phrases, not their edges
+            const double red = ff[i] - fo[i]; ++n; sum += std::max(0.0, red);
+            if (red > 1) ++gt1; if (red > 3) ++gt3; if (red > 10) ++gt10;
+            if (red > worst) { worst = red; worstAt = i * 0.01; }
+            if (red > 3 && std::getenv("REPLAY_LIST")) std::printf("  %.2f s: %.1f dB down (input %.1f dB)\n", i * 0.01, red, fr10[i]);
+        }
+        std::printf("inside sentences (%d x 10 ms): gate turns speech down >1 dB in %.1f%%, >3 dB in %.1f%%, >10 dB in %.1f%% of frames; "
+                    "average %.2f dB; worst %.1f dB at %.2f s\n\n", n, 100.0 * gt1 / n, 100.0 * gt3 / n, 100.0 * gt10 / n, sum / n, worst, worstAt);
+    }
     std::printf("dB turned down (vs. no gate, no noise removal, no dynamics). The first phrase of a take is often affected by start-up.\n");
     std::printf("phrase at   level(first 60 ms) | your settings: first 60 / next 150 | gate off | noise removal off\n");
     for (size_t k = 0; k < onsets.size(); ++k)

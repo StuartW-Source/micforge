@@ -72,4 +72,12 @@ StagePanel {
         format: (v) => Math.round(v) + " %"
         help: "How much of the cleaned signal you hear. 100% = fully cleaned. Lower blends some of the original back in for a more natural sound."
     }
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.columnSpan: root.columns
+        spacing: 10
+        ToggleSwitch { paramKey: "noiseKeepConsonants"; accent: Theme.noise; label: "Keep s, sh and f sounds" }
+        Text { text: "Keep s, sh and f sounds"; color: Theme.text; font.pixelSize: Theme.fsBody }
+        HelpButton { text: "The AI tends to treat hissing sounds inside words (s, sh, f) as noise and turn them down. With this on, while you're talking, a hiss well above the room is let through untouched; the room noise underneath it is too quiet to hear." }
+    }
 }

@@ -69,6 +69,6 @@ No allocation, locks, file/console I/O, Qt signals or blocking calls. UI → aud
 
 C++20, Qt 6. CMake (`cmake -B build-cmake -G Ninja`, `ctest`) and qmake both build; keep both source
 lists in sync until qmake is retired. QML: take every colour, spacing and font size from `Theme` (no hex
-literals); use `MfComboBox`/`MfTextField`/`MfMenu*` rather than raw Controls; make custom controls
+literals); use `MfComboBox`/`MfTextField` rather than raw Controls (wrap any other Control the same way first); make custom controls
 focusable (`activeFocusOnTab`, Space/Enter, `FocusRing`, `Accessible.name`). Plain-English, neutral UI wording (no
 assumptions about who else is in the room). Keep DSP free of Qt/PipeWire types.

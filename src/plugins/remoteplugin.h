@@ -25,7 +25,7 @@ public:
 
     void process(float *io, int n) override;      // audio thread
 
-    bool hasEditor() const { return m_hasEditor; }
+    bool hasEditor() override { return m_hasEditor; }
     void showEditor(bool show);                    // the plugin's own window (in the helper)
     uint64_t missedBlocks() const { return m_missed.load(std::memory_order_relaxed); }
     qint64 helperPid() const { return m_proc.processId(); }

@@ -246,6 +246,14 @@ StagePanel {
             Layout.fillWidth: true
             Layout.bottomMargin: 6
             spacing: 10
+            ToggleSwitch { paramKey: "gateWordStarts"; accent: Theme.gate; label: "Protect word starts" }
+            Text { text: "Protect word starts"; color: Theme.text; font.pixelSize: 12 }
+            HelpButton { text: "Words that start with a hiss (s, f, sh, th) have almost no bass, so the gate would only open at the vowel and cut the first sound. With this on, a hiss well above the room opens the gate straight away; your voice must follow within 150 ms or it closes again. Clicks and key presses are too short to open it, and it's paused for a moment after another voice was heard. The cost: the first hiss of someone else's word can slip through briefly." }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 6
+            spacing: 10
             opacity: controller.noiseRemovalAvailable ? 1 : 0.5
             ToggleSwitch { paramKey: "gateVad"; accent: Theme.gate; enabled: controller.noiseRemovalAvailable; label: "Only open for speech" }
             Text { text: "Only open for speech (AI voice detector)"; color: Theme.text; font.pixelSize: 12 }
