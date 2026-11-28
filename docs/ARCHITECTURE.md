@@ -122,7 +122,7 @@ Voice Isolation and Audio Devices pages. Pages get the window as `app` for share
 control sizes. Each colour has a dark and a light value (`pick(dark, light)`); light mode uses deeper
 accent shades so accent-coloured text stays readable. `Theme.mode` follows `Controller.themeMode`
 (`system` uses `Qt.styleHints.colorScheme`). Rule: **no hard-coded colours in QML**. Standard controls are
-wrapped (`MfComboBox`, `MfTextField`, `MfMenu*`) so they follow the theme instead of Fusion. Focusable
+wrapped (`MfComboBox`, `MfTextField`; add a themed wrapper the same way before using another, e.g. a menu) so they follow the theme instead of Fusion. Focusable
 custom controls show `FocusRing` and handle Space/Enter.
 
 ## Key decisions

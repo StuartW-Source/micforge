@@ -144,6 +144,8 @@ public:
     QString muteKey() const { return m_shortcuts ? m_shortcuts->triggers().value("mute") : QString(); }
     QString pushToTalkKey() const { return m_shortcuts ? m_shortcuts->triggers().value("push-to-talk") : QString(); }
     Q_INVOKABLE void configureShortcuts() { if (m_shortcuts) m_shortcuts->configure(); }
+    // Meters refresh 30 times a second while the window is shown, twice a second while it's hidden (tray).
+    void setUiVisible(bool visible) { m_meterTimer.setInterval(visible ? 33 : 500); }
     bool voiceShortcutsEnabled() const { return m_voiceShortcutsEnabled; }
     void setVoiceShortcutsEnabled(bool on);
     QVariantMap voiceKeys() const; // preset id ("off" = your own voice) -> key description

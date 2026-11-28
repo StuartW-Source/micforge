@@ -45,7 +45,8 @@ void rotateIfNeeded() {
     }
     QFile::remove(path + ".1");
     QFile::rename(path, path + ".1");
-    g_log->open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text);
+    if (!g_log->open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
+        std::fprintf(stderr, "MicForge: could not reopen the log file %s after rotating it\n", qPrintable(path));
 }
 
 void messageHandler(QtMsgType type, const QMessageLogContext &, const QString &msg) {

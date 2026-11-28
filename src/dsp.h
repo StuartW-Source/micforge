@@ -45,14 +45,14 @@ struct Meters {
     std::atomic<float> gateLevel{-120};    // gate detector level, dB
     std::atomic<float> gateReduction{0};   // dB of attenuation (positive)
     std::atomic<float> gateOpen{0};        // 1 if open at any point
-    std::atomic<float> gateTilt{-120};
+    std::atomic<float> gateTilt{-120};     // closeness (bass minus treble, dB) of current sound; -120 = silence
     // Why the gate is open or closed (highest during the block): 0 = gate off, 1 = closed: too quiet,
     // 2 = closed: steady background noise raised the threshold, 3 = closed: not a voice (AI voice
     // detector), 4 = closed: loud enough but not close enough, 5 = open.
     std::atomic<int> gateReason{0};
     std::atomic<float> gateFloor{-120};    // steady background level the gate measured, dB (-120 = none)
-    std::atomic<float> gateOpenAt{-120};
-    std::atomic<float> humBase{0};         // mains frequency Hum Removal is working on (0 = none yet)   // threshold in use (raised above the setting by background noise)     // closeness (bass minus treble, dB) of current sound; -120 = silence
+    std::atomic<float> gateOpenAt{-120};   // threshold in use (raised above the setting by background noise)
+    std::atomic<float> humBase{0};         // mains frequency Hum Removal is working on (0 = none yet)
     std::atomic<float> compLevel{-120};    // compressor detector input, dB
     std::atomic<float> compReduction{0};   // dB (positive)
     std::atomic<float> deessReduction{0};  // dB (positive)
