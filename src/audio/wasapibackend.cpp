@@ -15,12 +15,13 @@
 
 #include <windows.h>
 #include <initguid.h> // defines the property keys and GUIDs below in this file
+#include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <audiopolicy.h>
 #include <avrt.h>
-#include <functiondiscoverykeys_devpkey.h>
 #include <ksmedia.h>
-#include <mmdeviceapi.h>
+#include <propkeydef.h>
+#include <functiondiscoverykeys_devpkey.h>
 
 #include <algorithm>
 #include <atomic>
