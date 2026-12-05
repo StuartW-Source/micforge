@@ -13,8 +13,8 @@
 #include "audio/audiobackend.h"
 #include "audio/audiocore.h"
 
-#include <initguid.h> // defines the property keys and GUIDs below in this file
 #include <windows.h>
+#include <initguid.h> // defines the property keys and GUIDs below in this file
 #include <audioclient.h>
 #include <audiopolicy.h>
 #include <avrt.h>

@@ -13,7 +13,8 @@ add_library(rnnoise SHARED
     ${RNNOISE_SRC}/src/celt_lpc.c ${RNNOISE_SRC}/src/nnet.c ${RNNOISE_SRC}/src/nnet_default.c
     ${RNNOISE_SRC}/src/parse_lpcnet_weights.c ${RNNOISE_SRC}/src/rnnoise_tables.c ${RNNOISE_MODEL}/src/rnnoise_data.c)
 target_include_directories(rnnoise PRIVATE ${RNNOISE_SRC}/src ${RNNOISE_SRC}/include ${RNNOISE_MODEL}/src)
-target_compile_definitions(rnnoise PRIVATE RNNOISE_BUILD DLL_EXPORT WIN32 _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS)
+target_compile_definitions(rnnoise PRIVATE RNNOISE_BUILD DLL_EXPORT WIN32 _USE_MATH_DEFINES _CRT_SECURE_NO_WARNINGS
+    OPUS_X86_MAY_HAVE_SSE OPUS_X86_MAY_HAVE_SSE2) # x64 always has SSE2 (the plain-C path needs a header v0.2 lacks)
 set_target_properties(rnnoise PROPERTIES OUTPUT_NAME rnnoise PREFIX "")
 install(TARGETS rnnoise RUNTIME DESTINATION .)
 install(FILES ${RNNOISE_SRC}/COPYING DESTINATION . RENAME rnnoise-COPYING.txt)
