@@ -2,6 +2,15 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
+## [Unreleased]
+
+### Added
+- **Windows test build** (Windows 10/11 x64), built by GitHub Actions. Uses the Windows audio system (WASAPI)
+  and sends your processed voice to a virtual audio cable you install (e.g. VB-CABLE); apps pick the cable
+  as their microphone. Noise Removal, all effects, VST3 plugins (inside MicForge), Setup, Mic Test,
+  Diagnostics and start-at-login work as on Linux. Not yet on Windows: system-wide shortcuts, plugins in a
+  separate process and plugin windows, LV2, an installer. See `docs/WINDOWS.md`.
+
 ## [0.3.1] - 2026-11-28
 
 ### Fixed

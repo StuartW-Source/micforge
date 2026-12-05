@@ -20,12 +20,20 @@ class PluginManager : public QObject {
     Q_PROPERTY(QString scanStatus READ scanStatus NOTIFY scanningChanged)
     Q_PROPERTY(QVariantList chain READ chain NOTIFY chainChanged)
     Q_PROPERTY(int revision READ revision NOTIFY valuesChanged) // bump = re-read values
+    Q_PROPERTY(bool canRunSeparately READ canRunSeparately CONSTANT)
     Q_PROPERTY(int maxPlugins READ maxPlugins CONSTANT)
     Q_PROPERTY(qreal scanProgress READ scanProgress NOTIFY scanningChanged)   // 0..1 while scanning
     Q_PROPERTY(QStringList blocked READ blocked NOTIFY availableChanged)      // "FORMAT:id"
     Q_PROPERTY(QVariantList cpu READ cpu NOTIFY cpuChanged)                   // % of real time, per slot
 
 public:
+    // Whether plugins can run in their own process here (Linux: yes; Windows: not yet).
+#ifdef MICFORGE_PIPEWIRE
+    static constexpr bool separateAvailable() { return true; }
+#else
+    static constexpr bool separateAvailable() { return false; }
+#endif
+    bool canRunSeparately() const { return separateAvailable(); }
     PluginManager(mf::PluginRack *rack, double sampleRate, QObject *parent = nullptr);
     ~PluginManager() override;
 

@@ -1,0 +1,99 @@
+# Windows build: MSVC x64 + Qt 6 + rnnoise.dll, packaged as a zip (and attached to a release for v* tags).
+name: Windows
+
+on:
+  push:
+    branches: [main, windows-port]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # attach the zip to a release on tags
+
+env:
+  QT_VERSION: '6.8.3'
+  RNNOISE_MODEL: rnnoise_data-0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: VST3 SDK
+        shell: bash
+        run: ./scripts/fetch-vst3sdk.sh
+
+      - name: Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: rnnoise (Noise Removal)
+        shell: bash
+        run: |
+          git clone --depth 1 --branch v0.2 https://github.com/xiph/rnnoise.git rnnoise-src
+          curl -sSfL -o model.tar.gz "https://media.xiph.org/rnnoise/models/${RNNOISE_MODEL}.tar.gz"
+          echo "b327d2fc5095be9ed66c5246a86b1a1ce180e9de875c4e5e8778f975560d1f035da40a8686dc1c3fd91c8e709be65d2638eccaa9f866b6f3d85f8d0d16bd2184  model.tar.gz" | sha512sum -c -
+          mkdir rnnoise-model && tar xzf model.tar.gz -C rnnoise-model
+          cmake -S packaging/windows/rnnoise -B build-rnnoise -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DRNNOISE_SRC="$PWD/rnnoise-src" -DRNNOISE_MODEL="$PWD/rnnoise-model"
+          cmake --build build-rnnoise
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Tests
+        shell: bash
+        run: |
+          cp build-rnnoise/rnnoise.dll build/
+          ctest --test-dir build --output-on-failure
+
+      - name: Package
+        shell: bash
+        run: |
+          VERSION=$(grep -oP 'project\(MicForge VERSION \K[0-9.]+' CMakeLists.txt)
+          DIR="MicForge-${VERSION}-windows-x64"
+          mkdir -p "$DIR"
+          cp build/micforge.exe "$DIR/"
+          windeployqt --release --qmldir qml --no-translations --no-system-d3d-compiler --no-opengl-sw "$DIR/micforge.exe"
+          cp build-rnnoise/rnnoise.dll "$DIR/"
+          cp rnnoise-src/COPYING "$DIR/rnnoise-COPYING.txt"
+          cp LICENSE "$DIR/LICENSE.txt"
+          cp packaging/windows/README-windows.txt "$DIR/README.txt"
+          ls "$DIR" "$DIR/imageformats" || true
+          test -f "$DIR/imageformats/qsvg.dll" # the app icon is an SVG
+          7z a "${DIR}.zip" "$DIR" > /dev/null
+          echo "ZIP=${DIR}.zip" >> "$GITHUB_ENV"
+          echo "DIR=${DIR}" >> "$GITHUB_ENV"
+
+      - name: Smoke test (starts, shows its window, exits)
+        shell: bash
+        run: |
+          MICFORGE_TEST=1 MICFORGE_PAGE=overview MICFORGE_SNAPSHOT="$PWD/overview.png" QT_QPA_PLATFORM=windows timeout 60 "$DIR/micforge.exe"; echo "exit $?"
+          test -f overview.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.DIR }}
+          path: |
+            ${{ env.ZIP }}
+            overview.png
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release upload "${GITHUB_REF_NAME}" "$ZIP" --clobber

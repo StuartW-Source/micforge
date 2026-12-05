@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <vector>
 
-#if defined(__x86_64__) || defined(__i386__)
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
 #include <xmmintrin.h>
 #endif
 
@@ -618,7 +618,7 @@ private:
     }
 
     void processBlock(const float *in, int inChannels, float *out, int n, const Params &p, Meters &m) {
-#if defined(__x86_64__) || defined(__i386__)
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
         // Flush denormals to zero for this thread (cheap, avoids CPU spikes on silence).
         _mm_setcsr(_mm_getcsr() | 0x8040);
 #endif

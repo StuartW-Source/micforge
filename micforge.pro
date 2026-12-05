@@ -8,6 +8,7 @@ PKGCONFIG += libpipewire-0.3
 # Optional features are loaded at run time (src/optional/), not linked: a missing library must
 # never stop MicForge from starting. lilv's headers are still needed to build.
 QMAKE_CXXFLAGS += $$system(pkg-config --cflags lilv-0)
+DEFINES += MICFORGE_PIPEWIRE=1
 DEFINES += MICFORGE_VERSION=\\\"$$VERSION\\\" RELEASE=1
 QMAKE_CXXFLAGS_RELEASE += -O2
 QMAKE_CXXFLAGS += -Wno-missing-field-initializers

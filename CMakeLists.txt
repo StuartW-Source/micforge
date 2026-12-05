@@ -18,25 +18,53 @@ endif()
 # ---------------------------------------------------------------- options
 if(LINUX)
     set(_default_backend pipewire)
+elseif(WIN32)
+    set(_default_backend wasapi)
 else()
     set(_default_backend none)
 endif()
-set(MICFORGE_BACKEND ${_default_backend} CACHE STRING "Audio backend: pipewire (Linux). wasapi is planned for Windows.")
+set(MICFORGE_BACKEND ${_default_backend} CACHE STRING "Audio backend: pipewire (Linux) or wasapi (Windows).")
 option(MICFORGE_WITH_LV2  "Host LV2 plugins (lilv is loaded at run time)" ${LINUX})
 option(MICFORGE_WITH_VST3 "Host VST3 plugins (Steinberg VST3 SDK, MIT)" ON)
 option(MICFORGE_BUILD_TESTS "Build the automated tests" ON)
 
-if(NOT MICFORGE_BACKEND STREQUAL "pipewire")
-    message(FATAL_ERROR "MICFORGE_BACKEND=${MICFORGE_BACKEND}: only the PipeWire backend exists so far (see docs/CROSS_PLATFORM.md).")
+if(NOT MICFORGE_BACKEND MATCHES "^(pipewire|wasapi)$")
+    message(FATAL_ERROR "MICFORGE_BACKEND=${MICFORGE_BACKEND}: use pipewire (Linux) or wasapi (Windows); see docs/CROSS_PLATFORM.md.")
 endif()
 if(NOT MICFORGE_WITH_VST3)
     message(FATAL_ERROR "Building without VST3 isn't supported yet.")
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 Network Concurrent DBus)
+set(_qt_components Core Gui Widgets Qml Quick QuickControls2 Network Concurrent)
+if(LINUX)
+    list(APPEND _qt_components DBus) # XDG portals (global shortcuts)
+endif()
+find_package(Qt6 6.5 REQUIRED COMPONENTS ${_qt_components})
+if(MSVC)
+    add_compile_definitions(_USE_MATH_DEFINES NOMINMAX _CRT_SECURE_NO_WARNINGS) # M_PI; no min/max macros
+    add_compile_options(/utf-8 /permissive- /Zc:__cplusplus)
+endif()
 find_package(Threads REQUIRED)
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+set(MF_QT_LIBS)
+foreach(_c ${_qt_components})
+    list(APPEND MF_QT_LIBS Qt6::${_c})
+endforeach()
+
+# Platform pieces: audio backend, autostart, global shortcuts, plugins in a separate process.
+if(MICFORGE_BACKEND STREQUAL "pipewire")
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
+    set(MF_PLATFORM_SOURCES src/audio/pipewirebackend.cpp src/platform/autostart_xdg.cpp
+        src/platform/globalshortcuts_portal.cpp src/plugins/bridge.cpp src/plugins/remoteplugin.cpp)
+    set(MF_PLATFORM_LIBS PkgConfig::PIPEWIRE)
+    set(MF_PLATFORM_DEFS MICFORGE_PIPEWIRE=1)
+else()
+    # Windows: WASAPI; output goes to a virtual audio cable the user installs (docs/WINDOWS.md).
+    set(MF_PLATFORM_SOURCES src/audio/wasapibackend.cpp src/platform/autostart_win.cpp
+        src/platform/globalshortcuts_none.cpp src/plugins/remoteplugin_none.cpp)
+    set(MF_PLATFORM_LIBS ole32 uuid avrt ksuser advapi32)
+    set(MF_PLATFORM_DEFS MICFORGE_WASAPI=1 UNICODE _UNICODE)
+endif()
 if(MICFORGE_WITH_LV2)
     pkg_check_modules(LILV REQUIRED lilv-0)   # headers only; the library is loaded at run time
 endif()
@@ -93,11 +121,17 @@ target_link_libraries(vst3host PUBLIC ${CMAKE_DL_LIBS})
 # ---------------------------------------------------------------- application
 add_executable(micforge
     src/main.cpp src/startup.cpp src/controller.cpp src/pluginmanager.cpp src/diagnostics.cpp src/mictest.cpp src/calibprofiles.cpp src/detectorspectrum.cpp src/presetfile.cpp
-    src/audio/audiocore.cpp src/audio/pipewirebackend.cpp
-    src/plugins/plugins.cpp src/plugins/vst3host.cpp src/plugins/bridge.cpp src/plugins/remoteplugin.cpp
+    src/audio/audiocore.cpp
+    src/plugins/plugins.cpp src/plugins/vst3host.cpp
     src/optional/rnnoise_api.cpp
-    src/platform/autostart_xdg.cpp src/platform/globalshortcuts_portal.cpp
+    ${MF_PLATFORM_SOURCES}
     resources.qrc)
+if(WIN32)
+    set_target_properties(micforge PROPERTIES WIN32_EXECUTABLE TRUE) # no console window
+    target_sources(micforge PRIVATE packaging/windows/micforge.rc)
+    set_source_files_properties(packaging/windows/micforge.rc PROPERTIES COMPILE_DEFINITIONS
+        "MICFORGE_RC_VERSION=${PROJECT_VERSION_MAJOR},${PROJECT_VERSION_MINOR},${PROJECT_VERSION_PATCH},0;MICFORGE_RC_VERSION_STR=\"${PROJECT_VERSION}\"")
+endif()
 if(MICFORGE_WITH_LV2)
     target_sources(micforge PRIVATE src/plugins/lv2host.cpp src/optional/lilv_api.cpp)
     target_include_directories(micforge PRIVATE ${LILV_INCLUDE_DIRS})
@@ -105,10 +139,8 @@ else()
     target_sources(micforge PRIVATE src/plugins/lv2_disabled.cpp)
 endif()
 target_include_directories(micforge PRIVATE src)
-target_compile_definitions(micforge PRIVATE MICFORGE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(micforge PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::DBus
-    PkgConfig::PIPEWIRE vst3host Threads::Threads ${CMAKE_DL_LIBS})
+target_compile_definitions(micforge PRIVATE MICFORGE_VERSION="${PROJECT_VERSION}" ${MF_PLATFORM_DEFS})
+target_link_libraries(micforge PRIVATE ${MF_QT_LIBS} ${MF_PLATFORM_LIBS} vst3host Threads::Threads ${CMAKE_DL_LIBS})
 
 include(GNUInstallDirs)
 install(TARGETS micforge RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -125,11 +157,13 @@ if(MICFORGE_BUILD_TESTS)
     # DSP + voice-separation tests: no Qt, no audio backend (also the first thing to run on Windows).
     add_executable(dsp_test tests/dsp_test.cpp src/optional/rnnoise_api.cpp)
     target_include_directories(dsp_test PRIVATE src)
+    target_compile_definitions(dsp_test PRIVATE ${MF_PLATFORM_DEFS})
     target_link_libraries(dsp_test PRIVATE ${CMAKE_DL_LIBS})
     add_test(NAME dsp COMMAND dsp_test)
 
     add_executable(audiocore_test tests/audiocore_test.cpp src/audio/audiocore.cpp src/optional/rnnoise_api.cpp src/plugins/plugins.cpp)
     target_include_directories(audiocore_test PRIVATE src)
+    target_compile_definitions(audiocore_test PRIVATE ${MF_PLATFORM_DEFS})
     target_link_libraries(audiocore_test PRIVATE Qt6::Core Threads::Threads ${CMAKE_DL_LIBS})
     add_test(NAME audiocore COMMAND audiocore_test)
 
@@ -153,15 +187,14 @@ if(MICFORGE_BUILD_TESTS)
     target_link_libraries(undostack_test PRIVATE Qt6::Core)
     add_test(NAME undostack COMMAND undostack_test)
 
+    if(LINUX) # the remaining tests use PipeWire, POSIX shared memory or XDG autostart
     # Controller (undo, presets, import/export) with private settings folders.
     get_target_property(_mf_sources micforge SOURCES)
     list(FILTER _mf_sources EXCLUDE REGEX "src/main\\.cpp$")
     add_executable(controller_test tests/controller_test.cpp ${_mf_sources})
     target_include_directories(controller_test PRIVATE src ${LILV_INCLUDE_DIRS})
-    target_compile_definitions(controller_test PRIVATE MICFORGE_VERSION="${PROJECT_VERSION}")
-    target_link_libraries(controller_test PRIVATE
-        Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Concurrent Qt6::DBus
-        PkgConfig::PIPEWIRE vst3host Threads::Threads ${CMAKE_DL_LIBS})
+    target_compile_definitions(controller_test PRIVATE MICFORGE_VERSION="${PROJECT_VERSION}" ${MF_PLATFORM_DEFS})
+    target_link_libraries(controller_test PRIVATE ${MF_QT_LIBS} ${MF_PLATFORM_LIBS} vst3host Threads::Threads ${CMAKE_DL_LIBS})
     add_test(NAME controller COMMAND controller_test)
 
     add_executable(bridge_test tests/bridge_test.cpp src/plugins/bridge.cpp)
@@ -187,9 +220,8 @@ if(MICFORGE_BUILD_TESTS)
     target_link_libraries(autostart_test PRIVATE Qt6::Core)
     add_test(NAME autostart COMMAND autostart_test)
 
-    if(LINUX)
-        add_test(NAME startup COMMAND ${CMAKE_SOURCE_DIR}/tests/startup_test.sh $<TARGET_FILE:micforge>)
-        add_test(NAME reconnect COMMAND ${CMAKE_SOURCE_DIR}/tests/reconnect_test.sh $<TARGET_FILE:micforge>)
-        set_tests_properties(startup reconnect PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+    add_test(NAME startup COMMAND ${CMAKE_SOURCE_DIR}/tests/startup_test.sh $<TARGET_FILE:micforge>)
+    add_test(NAME reconnect COMMAND ${CMAKE_SOURCE_DIR}/tests/reconnect_test.sh $<TARGET_FILE:micforge>)
+    set_tests_properties(startup reconnect PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
     endif()
 endif()

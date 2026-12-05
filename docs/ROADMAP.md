@@ -190,4 +190,5 @@ publish AUR packages (with approval).
 ### Phases 8–10 — Windows
 Feasibility (WASAPI backend + existing virtual cable as Path A), then native backend, then
 virtual-microphone driver research (Path B, SysVAD as reference only), installer and signing.
-See `docs/WINDOWS_RESEARCH.md`. Nothing Windows-specific is built until Linux is stable and Phase 8 is approved.
+See `docs/WINDOWS_RESEARCH.md`. **Phase 8 approved and started 2026-12-05** (virtual cable, GitHub Actions
+build, user tests on Windows 11): see `docs/WINDOWS.md`.

@@ -52,7 +52,10 @@ Flickable {
                 Repeater {
                     model: [
                         ["1", "Run Setup", "Tell MicForge about your mic and room, then talk for a few seconds. It tunes everything to your voice."],
-                        ["2", "Choose MicForge in your app", "In Discord, OBS or any other app pick “" + controller.virtualMicName + "” as the input, and turn OFF their noise suppression, echo cancellation and automatic gain."],
+                        ["2", "Choose MicForge in your app", (controller.virtualMicName !== ""
+                            ? "In Discord, OBS or any other app pick “" + controller.virtualMicName + "” as the input"
+                            : "Install a virtual audio cable (see Audio Devices), then pick its recording end in Discord, OBS or any other app as the input")
+                            + ", and turn OFF their noise suppression, echo cancellation and automatic gain."],
                         ["3", "Fine-tune by ear", "Effects lets you adjust each step. Listen = hear yourself, Compare = raw vs processed. Hover any ? for help."]
                     ]
                     RowLayout {
@@ -123,7 +126,7 @@ Flickable {
                 InfoRow { label: "Microphone"; value: root.sourceName() + "  ·  " + ["input 1", "input 2", "both inputs"][Math.round(root.p.inputChannel)] }
                 InfoRow {
                     label: "Apps hear"
-                    value: controller.virtualMicName + (controller.virtualMicInUse ? "  ·  in use" : "  ·  no app connected")
+                    value: (controller.virtualMicName !== "" ? controller.virtualMicName : "No virtual cable") + (controller.virtualMicInUse ? "  ·  in use" : "  ·  no app connected")
                     valueColor: controller.virtualMicInUse ? Theme.gate : Theme.text
                 }
                 InfoRow {

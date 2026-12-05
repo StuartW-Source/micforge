@@ -215,7 +215,7 @@ bool PluginManager::add(const QString &format, const QString &id) {
     if (it == m_found.end()) return false;
     Entry e;
     e.info = *it;
-    e.separate = e.info.format == "VST3"; // VST3 plugins run separately by default (crash-safe)
+    e.separate = separateAvailable() && e.info.format == "VST3"; // VST3 plugins run separately by default (crash-safe)
     const bool ok = instantiate(e);
     m_entries.push_back(std::move(e));
     publish();
@@ -315,6 +315,7 @@ void PluginManager::keepValues(Entry &e) {
 }
 
 void PluginManager::setSeparate(int slot, bool separate) {
+    if (separate && !separateAvailable()) return;
     Entry *e = entry(slot);
     if (!e || e->separate == separate) return;
     keepValues(*e);
@@ -513,7 +514,7 @@ void PluginManager::restore() {
         Entry e;
         e.info = PluginInfo::fromMap(o.toVariantMap());
         e.bypass = o["bypass"].toBool();
-        e.separate = o.contains("separate") ? o["separate"].toBool() : e.info.format == "VST3";
+        e.separate = separateAvailable() && (o.contains("separate") ? o["separate"].toBool() : e.info.format == "VST3");
         e.saved = o["params"].toObject().toVariantMap();
         if (isBlocked(e.info.format, e.info.id))
             e.error = tr("This plugin is on your block list, so it isn't loaded.");

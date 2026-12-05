@@ -130,6 +130,11 @@ Controller::Controller(const StartupInfo &startup, QObject *parent)
     m_backend->onDefaultInputChanged = [this] {
         QMetaObject::invokeMethod(this, [this] { adoptDefaultInputIfUnset(); }, Qt::QueuedConnection);
     };
+    m_backend->onOutputsChanged = [this] {
+        QMetaObject::invokeMethod(this, [this] { emit outputsChanged(); emit statusChanged(); }, Qt::QueuedConnection);
+    };
+    m_chosenOutput = s.value("output").toString();
+    m_backend->setOutputDevice(m_chosenOutput.toStdString());
     m_backend->setInputDevice(m_currentSource.toStdString());
     startEngine();
     QTimer::singleShot(3000, this, [this] {
@@ -533,6 +538,21 @@ void Controller::applyUndoStep(const UndoStack::Step &step, bool undo) {
     emit presetsChanged();
     emit zonesChanged();
     emit undoChanged();
+}
+
+QVariantList Controller::outputDevices() const {
+    QVariantList out;
+    for (const auto &d : m_backend->outputDevices())
+        out << QVariantMap{{"id", QString::fromStdString(d.id)}, {"name", QString::fromStdString(d.name)}};
+    return out;
+}
+
+void Controller::setChosenOutput(const QString &id) {
+    if (id == m_chosenOutput) return;
+    m_chosenOutput = id;
+    if (!m_startup.safeMode) QSettings().setValue("output", id);
+    m_backend->setOutputDevice(id.toStdString());
+    emit outputsChanged();
 }
 
 void Controller::updateMonitorStream() { m_backend->setMonitor(m_monitor || m_testPlayback); }

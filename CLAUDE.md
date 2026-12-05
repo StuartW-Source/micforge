@@ -7,7 +7,7 @@ Read this first, then `docs/ROADMAP.md` (current phase and priorities) and the d
 
 ## What MicForge is
 
-A local-first microphone processor (Linux/PipeWire today, Windows planned). Its distinguishing feature is
+A local-first microphone processor (Linux/PipeWire; Windows/WASAPI test build, see `docs/WINDOWS.md`). Its distinguishing feature is
 keeping *other people in the room* off the user's mic (Voice Gate: band-filtered detector + closeness
 check). It exposes a virtual mic, "MicForge (processed mic)".
 
@@ -46,7 +46,7 @@ Plugin-host tests and the recordings analyser are described in `docs/TESTING.md`
 | `src/separation.h` | Voice-separation analysis used by Setup (platform-independent) |
 | `src/params.h` | Every parameter: enum + table (key, default, min, max) — single source of truth |
 | `src/audio/audiocore.*` | Platform-independent processing core: params, meters, chain, plugin rack, rings |
-| `src/audio/audiobackend.h`, `pipewirebackend.*` | `IAudioBackend` + PipeWire implementation: capture, virtual mic, monitor, default device, reconnection |
+| `src/audio/audiobackend.h`, `pipewirebackend.*`, `wasapibackend.cpp` | `IAudioBackend`; PipeWire (own virtual mic) and WASAPI (output to a virtual cable) implementations |
 | `src/platform/` | `IAutostart` (XDG), run-time library loading (`dynlib.h`) |
 | `src/controller.*` | QML-facing state: params, presets, calibration, app state/mute, engine lifecycle |
 | `src/diagnostics.*`, `src/privacy.h` | Diagnostics page data and the privacy-scrubbed report |
