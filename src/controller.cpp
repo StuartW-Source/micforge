@@ -121,10 +121,12 @@ Controller::Controller(const StartupInfo &startup, QObject *parent)
         qWarning("optional feature: AI noise removal unavailable: %s", rnnoise::error().c_str());
     }
     QString lv2Why;
+#ifndef _WIN32 // LV2 isn't part of the Windows build (VST3 is the plugin format there): nothing to install
     if (!lv2Available(&lv2Why)) {
         m_unavailable << tr("LV2 plugins are unavailable because %1. Install the “lilv” package to enable them.").arg(lv2Why);
         qWarning("optional feature: LV2 hosting unavailable: %s", qPrintable(lv2Why));
     }
+#endif
 
     // First run (no microphone chosen yet): adopt the system default as soon as the backend reports it.
     m_backend->onDefaultInputChanged = [this] {
