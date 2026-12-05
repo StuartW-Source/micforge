@@ -61,16 +61,29 @@ public:
 };
 
 // The editor's frame: resize requests, and the Linux run loop (file descriptors + timers) on Qt's loop.
-class EditorFrame final : public IPlugFrame, public Linux::IRunLoop {
+// Plugin windows are only hosted on Linux so far (X11, in the separate plugin process); Windows needs HWND
+// embedding, planned with the Windows plugin bridge (docs/WINDOWS.md).
+#ifdef __linux__
+#define MF_VST3_EDITORS 1
+#endif
+
+class EditorFrame final : public IPlugFrame
+#ifdef MF_VST3_EDITORS
+    , public Linux::IRunLoop
+#endif
+{
 public:
     std::function<void(int, int)> resize;
+#ifdef MF_VST3_EDITORS
     ~EditorFrame() { for (auto &[h, n] : fds) delete n; for (auto &[h, t] : timers) delete t; }
+#endif
     tresult PLUGIN_API resizeView(IPlugView *view, ViewRect *r) override {
         if (!r) return kInvalidArgument;
         if (resize) resize(r->getWidth(), r->getHeight());
         if (view) view->onSize(r);
         return kResultOk;
     }
+#ifdef MF_VST3_EDITORS
     tresult PLUGIN_API registerEventHandler(Linux::IEventHandler *h, Linux::FileDescriptor fd) override {
         auto *n = new QSocketNotifier(fd, QSocketNotifier::Read);
         QObject::connect(n, &QSocketNotifier::activated, [h, fd] { h->onFDIsSet(fd); });
@@ -96,19 +109,24 @@ public:
         timers.erase(h);
         return kResultOk;
     }
+#endif
     tresult PLUGIN_API queryInterface(const TUID iid, void **obj) override {
         if (FUnknownPrivate::iidEqual(iid, IPlugFrame::iid) || FUnknownPrivate::iidEqual(iid, FUnknown::iid)) {
             *obj = static_cast<IPlugFrame *>(this); addRef(); return kResultOk;
         }
+#ifdef MF_VST3_EDITORS
         if (FUnknownPrivate::iidEqual(iid, Linux::IRunLoop::iid)) {
             *obj = static_cast<Linux::IRunLoop *>(this); addRef(); return kResultOk;
         }
+#endif
         *obj = nullptr; return kNoInterface;
     }
     MF_FUNKNOWN_REFCOUNT
+#ifdef MF_VST3_EDITORS
 private:
     std::multimap<Linux::IEventHandler *, QSocketNotifier *> fds;
     std::multimap<Linux::ITimerHandler *, QTimer *> timers;
+#endif
 };
 
 class Vst3Instance final : public PluginInstance {
@@ -276,12 +294,19 @@ public:
     }
 
     bool hasEditor() override {
+#ifndef MF_VST3_EDITORS
+        return false;
+#endif
         if (!controller) return false;
         IPtr<IPlugView> v = owned(controller->createView(ViewType::kEditor));
         return v && v->isPlatformTypeSupported(kPlatformTypeX11EmbedWindowID) == kResultTrue;
     }
 
     bool openEditor(uintptr_t parent, std::function<void(int, int)> resize) override {
+#ifndef MF_VST3_EDITORS
+        (void)parent; (void)resize;
+        return false;
+#endif
         if (!controller || view) return bool(view);
         view = owned(controller->createView(ViewType::kEditor));
         if (!view || view->isPlatformTypeSupported(kPlatformTypeX11EmbedWindowID) != kResultTrue) { view = nullptr; return false; }

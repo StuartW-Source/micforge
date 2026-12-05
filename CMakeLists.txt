@@ -61,7 +61,8 @@ if(MICFORGE_BACKEND STREQUAL "pipewire")
 else()
     # Windows: WASAPI; output goes to a virtual audio cable the user installs (docs/WINDOWS.md).
     set(MF_PLATFORM_SOURCES src/audio/wasapibackend.cpp src/platform/autostart_win.cpp
-        src/platform/globalshortcuts_none.cpp src/plugins/remoteplugin_none.cpp)
+        src/platform/globalshortcuts_none.cpp src/plugins/remoteplugin_none.cpp
+        src/plugins/remoteplugin.h) # listed so AUTOMOC generates its Qt code (no remoteplugin.cpp here)
     set(MF_PLATFORM_LIBS ole32 uuid avrt ksuser advapi32)
     set(MF_PLATFORM_DEFS MICFORGE_WASAPI=1 UNICODE _UNICODE)
 endif()
