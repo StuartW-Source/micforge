@@ -13,7 +13,7 @@ permissions:
 
 env:
   QT_VERSION: '6.8.3'
-  RNNOISE_MODEL: rnnoise_data-0a8755f8e2d834eff6a54714ecc7d75f9932e845df35f8b59bc52a7cfe6e8b37
+  RNNOISE_MODEL: rnnoise_data-0b50c45 # the model rnnoise v0.2 pins (its model_version file)
 
 jobs:
   build:
@@ -42,7 +42,7 @@ jobs:
         run: |
           git clone --depth 1 --branch v0.2 https://github.com/xiph/rnnoise.git rnnoise-src
           curl -sSfL -o model.tar.gz "https://media.xiph.org/rnnoise/models/${RNNOISE_MODEL}.tar.gz"
-          echo "b327d2fc5095be9ed66c5246a86b1a1ce180e9de875c4e5e8778f975560d1f035da40a8686dc1c3fd91c8e709be65d2638eccaa9f866b6f3d85f8d0d16bd2184  model.tar.gz" | sha512sum -c -
+          echo "c15fef7c88d86264a29a3dab14d94bde769da68f255d131d135f6a40d94037b1ffe521f9e0a26339114750dbdd7cf774c3185ba40279c74200fb32732f57db8b  model.tar.gz" | sha512sum -c -
           mkdir rnnoise-model && tar xzf model.tar.gz -C rnnoise-model
           cmake -S packaging/windows/rnnoise -B build-rnnoise -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DRNNOISE_SRC="$PWD/rnnoise-src" -DRNNOISE_MODEL="$PWD/rnnoise-model"
