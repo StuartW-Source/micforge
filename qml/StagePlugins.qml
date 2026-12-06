@@ -125,6 +125,7 @@ StagePanel {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
+                        visible: root.pm.canRunSeparately // not available on Windows yet
                         ToggleSwitch {
                             checked: modelData.separate
                             accent: Theme.plugins

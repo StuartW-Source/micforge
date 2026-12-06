@@ -331,6 +331,8 @@ ApplicationWindow {
                         n.push({ kind: "danger", text: "Your settings file couldn't be read, so defaults are in use. A copy of the damaged file was kept at " + controller.damagedSettingsCopy + ".", action: "" })
                     if (controller.engineState === "reconnecting" && controller.engineError !== "")
                         n.push({ kind: "warn", text: "Waiting for the audio system: " + controller.engineError + ". MicForge will connect automatically.", action: "Retry now" })
+                    if (controller.engineWarning !== "")
+                        n.push({ kind: "warn", text: controller.engineWarning, action: "" })
                     if (controller.muted)
                         n.push({ kind: "danger", text: "Muted: your apps are receiving silence.", action: "Unmute" })
                     else if (win.bypassed)

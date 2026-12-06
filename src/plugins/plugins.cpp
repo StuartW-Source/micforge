@@ -61,16 +61,24 @@ void PluginRack::waitIdle() const {
 }
 
 std::vector<QString> vst3Bundles() {
+#ifdef _WIN32
+    // Steinberg's standard locations: per user and system-wide (Common Files).
+    QStringList dirs = {qEnvironmentVariable("LOCALAPPDATA") + "/Programs/Common/VST3",
+                        qEnvironmentVariable("CommonProgramFiles") + "/VST3"};
+    const QChar sep = ';';
+#else
     QStringList dirs = {QDir::homePath() + "/.vst3", "/usr/lib/vst3", "/usr/local/lib/vst3"};
+    const QChar sep = ':';
+#endif
     const QString extra = qEnvironmentVariable("VST3_PATH");
-    if (!extra.isEmpty()) dirs = extra.split(':') + dirs;
+    if (!extra.isEmpty()) dirs = extra.split(sep) + dirs;
     std::vector<QString> out;
     for (const QString &d : dirs) {
         QDirIterator it(d, {"*.vst3"}, QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             const QString p = it.next();
             // Skip bundles nested inside other bundles.
-            if (p.indexOf(".vst3/") >= 0) continue;
+            if (QDir::fromNativeSeparators(p).indexOf(".vst3/") >= 0) continue;
             if (std::find(out.begin(), out.end(), p) == out.end()) out.push_back(p);
         }
     }

@@ -87,13 +87,19 @@ class Controller : public QObject {
     Q_PROPERTY(bool engineOk READ engineOk NOTIFY statusChanged)
     Q_PROPERTY(QString engineState READ engineState NOTIFY statusChanged)  // running / reconnecting / stopped
     Q_PROPERTY(QString engineError READ engineError NOTIFY statusChanged)
+    Q_PROPERTY(QString engineWarning READ engineWarning NOTIFY statusChanged) // setup that loops sound back, etc.
     // One overall state for the window, tray and diagnostics:
     // disconnected / connecting / no-input / muted / bypassed / processing
     Q_PROPERTY(QString appState READ appState NOTIFY statusChanged)
     Q_PROPERTY(QString appStateText READ appStateText NOTIFY statusChanged)
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY statusChanged)
     Q_PROPERTY(QString backendName READ backendName CONSTANT)
-    Q_PROPERTY(QString virtualMicName READ virtualMicName CONSTANT)
+    Q_PROPERTY(QString virtualMicName READ virtualMicName NOTIFY outputsChanged)
+    // Windows: where the processed voice is sent (a virtual audio cable); Linux has its own virtual mic.
+    Q_PROPERTY(bool hasOutputChoice READ hasOutputChoice CONSTANT)
+    Q_PROPERTY(QVariantList outputDevices READ outputDevices NOTIFY outputsChanged)
+    Q_PROPERTY(QString outputDevice READ outputDevice NOTIFY outputsChanged)
+    Q_PROPERTY(QString chosenOutput READ chosenOutput WRITE setChosenOutput NOTIFY outputsChanged)
     Q_PROPERTY(bool safeMode READ safeMode CONSTANT)
     Q_PROPERTY(QString safeModeReason READ safeModeReason CONSTANT)
     Q_PROPERTY(QString damagedSettingsCopy READ damagedSettingsCopy CONSTANT)
@@ -162,7 +168,15 @@ public:
 
     bool engineOk() const { return m_backend->connected(); }
     QString backendName() const { return QString::fromStdString(m_backend->name()); }
-    QString virtualMicName() const { return QString::fromStdString(m_startup.backend.virtualMicDescription); }
+    QString virtualMicName() const {
+        const std::string n = m_backend->virtualMicName();
+        return QString::fromStdString(n.empty() ? (m_backend->hasOutputChoice() ? std::string() : m_startup.backend.virtualMicDescription) : n);
+    }
+    bool hasOutputChoice() const { return m_backend->hasOutputChoice(); }
+    QVariantList outputDevices() const;
+    QString outputDevice() const { return QString::fromStdString(m_backend->outputDevice()); }
+    QString chosenOutput() const { return m_chosenOutput; } // "" = automatic (first virtual cable)
+    void setChosenOutput(const QString &id);
     QString engineState() const;
     QString appState() const;
     QString appStateText() const;
@@ -170,6 +184,7 @@ public:
     void setMuted(bool on) { setParam("mute", on ? 1 : 0); }
     Q_INVOKABLE void toggleMute() { setMuted(!muted()); }
     QString engineError() const;
+    QString engineWarning() const { return QString::fromStdString(m_backend->warning()); }
     bool safeMode() const { return m_startup.safeMode; }
     QString safeModeReason() const { return m_startup.safeModeReason; }
     QString damagedSettingsCopy() const { return m_startup.damagedSettingsCopy; }
@@ -228,6 +243,7 @@ public:
 
 signals:
     void sourcesChanged();
+    void outputsChanged();
     void currentSourceChanged();
     void metersChanged();
     void statusChanged();
@@ -297,6 +313,7 @@ private:
     void switchProfile(const QString &from, const QString &to);
     QTimer m_meterTimer, m_saveTimer;
     QVariantList m_sources;
+    QString m_chosenOutput;
     QString m_currentSource;
     QString m_currentPreset;
     StartupInfo m_startup;

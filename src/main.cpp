@@ -2,7 +2,9 @@
 #include "startup.h"
 #include "plugins/remoteplugin.h"
 
+#ifdef MICFORGE_PIPEWIRE
 #include <pipewire/pipewire.h>
+#endif
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -15,6 +17,7 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QSettings>
 #include <QSystemTrayIcon>
 #include <QTimer>
 
@@ -61,7 +64,9 @@ int main(int argc, char *argv[]) {
     }
     // Helper mode: one plugin in its own process (see docs/PLUGIN_HOSTING.md).
     if (argc >= 2 && std::strcmp(argv[1], "--plugin-host") == 0) return mf::runPluginHost(argc, argv);
+#ifdef MICFORGE_PIPEWIRE
     pw_init(&argc, &argv);
+#endif
 
     QApplication app(argc, argv);
     // Test instance: separate settings, separate virtual mic, separate lock/log.
@@ -70,6 +75,11 @@ int main(int argc, char *argv[]) {
     app.setApplicationName(testInstance ? "MicForgeTest" : "MicForge");
     app.setApplicationVersion(MICFORGE_VERSION);
     app.setOrganizationName("MicForge");
+#ifdef _WIN32
+    // Settings in a file (%APPDATA%\MicForge\MicForge.ini), not the registry, so backups, safe mode and
+    // "damaged settings" recovery work the same as on Linux.
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+#endif
     app.setDesktopFileName("micforge");
     app.setWindowIcon(QIcon::fromTheme("micforge", QIcon(":/icons/micforge.svg")));
     app.setQuitOnLastWindowClosed(false);

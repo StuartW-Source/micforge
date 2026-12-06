@@ -121,15 +121,26 @@ Controller::Controller(const StartupInfo &startup, QObject *parent)
         qWarning("optional feature: AI noise removal unavailable: %s", rnnoise::error().c_str());
     }
     QString lv2Why;
+#ifndef _WIN32 // LV2 isn't part of the Windows build (VST3 is the plugin format there): nothing to install
     if (!lv2Available(&lv2Why)) {
         m_unavailable << tr("LV2 plugins are unavailable because %1. Install the “lilv” package to enable them.").arg(lv2Why);
         qWarning("optional feature: LV2 hosting unavailable: %s", qPrintable(lv2Why));
     }
+#endif
 
     // First run (no microphone chosen yet): adopt the system default as soon as the backend reports it.
     m_backend->onDefaultInputChanged = [this] {
         QMetaObject::invokeMethod(this, [this] { adoptDefaultInputIfUnset(); }, Qt::QueuedConnection);
     };
+    m_backend->onLog = [this](const std::string &line) {
+        const QString l = QString::fromStdString(line);
+        QMetaObject::invokeMethod(this, [l] { qInfo("%s", qPrintable(l)); }, Qt::QueuedConnection);
+    };
+    m_backend->onOutputsChanged = [this] {
+        QMetaObject::invokeMethod(this, [this] { emit outputsChanged(); emit statusChanged(); }, Qt::QueuedConnection);
+    };
+    m_chosenOutput = s.value("output").toString();
+    m_backend->setOutputDevice(m_chosenOutput.toStdString());
     m_backend->setInputDevice(m_currentSource.toStdString());
     startEngine();
     QTimer::singleShot(3000, this, [this] {
@@ -533,6 +544,21 @@ void Controller::applyUndoStep(const UndoStack::Step &step, bool undo) {
     emit presetsChanged();
     emit zonesChanged();
     emit undoChanged();
+}
+
+QVariantList Controller::outputDevices() const {
+    QVariantList out;
+    for (const auto &d : m_backend->outputDevices())
+        out << QVariantMap{{"id", QString::fromStdString(d.id)}, {"name", QString::fromStdString(d.name)}};
+    return out;
+}
+
+void Controller::setChosenOutput(const QString &id) {
+    if (id == m_chosenOutput) return;
+    m_chosenOutput = id;
+    if (!m_startup.safeMode) QSettings().setValue("output", id);
+    m_backend->setOutputDevice(id.toStdString());
+    emit outputsChanged();
 }
 
 void Controller::updateMonitorStream() { m_backend->setMonitor(m_monitor || m_testPlayback); }

@@ -31,8 +31,37 @@ RowLayout {
             Card {
                 Layout.fillWidth: true
                 title: "Processed microphone"
-                subtitle: "Apps receive your processed voice from this virtual microphone. Choose it as the input device in Discord, OBS, your browser or game."
-                InfoRow { label: "Name"; value: controller.virtualMicName }
+                subtitle: controller.hasOutputChoice
+                          ? "Windows apps can only hear a microphone that has a driver, so MicForge plays your processed voice into a virtual audio cable. Apps then pick the cable's other end as their microphone."
+                          : "Apps receive your processed voice from this virtual microphone. Choose it as the input device in Discord, OBS, your browser or game."
+                // Windows: choose the virtual cable MicForge plays into.
+                Text {
+                    visible: controller.hasOutputChoice
+                    text: "Send my processed voice to"
+                    color: Theme.textDim; font.pixelSize: Theme.fsSmall
+                }
+                MfComboBox {
+                    id: outputBox
+                    visible: controller.hasOutputChoice
+                    Layout.fillWidth: true
+                    readonly property var entries: [{ id: "", name: "Automatic (first virtual cable)" }].concat(controller.outputDevices)
+                    model: entries
+                    textRole: "name"
+                    currentIndex: {
+                        for (var i = 0; i < entries.length; ++i) if (entries[i].id === controller.chosenOutput) return i
+                        return 0
+                    }
+                    onActivated: (i) => controller.chosenOutput = entries[i].id
+                    Accessible.name: "Send my processed voice to"
+                }
+                Text {
+                    visible: controller.hasOutputChoice && controller.outputDevice === ""
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: Theme.warn; font.pixelSize: Theme.fsSmall
+                    text: "No virtual audio cable found. Install one, for example VB-CABLE from vb-audio.com (free; restart Windows after installing), then MicForge picks it up automatically."
+                }
+                InfoRow { label: controller.hasOutputChoice ? "Apps pick" : "Name"; value: controller.virtualMicName !== "" ? controller.virtualMicName : "—" }
                 InfoRow {
                     label: "Status"
                     value: controller.virtualMicInUse ? "In use by an app" : "Ready, no app connected"

@@ -1,5 +1,5 @@
 // Operating-system audio backend: connects the platform's audio system to the shared AudioCore.
-// Linux: PipeWireBackend. Windows (planned): WASAPI capture/render plus a virtual microphone.
+// Linux: PipeWireBackend (its own virtual microphone). Windows: WasapiBackend (output to a virtual cable).
 // See docs/CROSS_PLATFORM.md.
 #pragma once
 
@@ -42,11 +42,26 @@ public:
     virtual std::string version() const { return {}; } // for diagnostics, e.g. "PipeWire 1.6.11"
     virtual std::string defaultInputDevice() const = 0; // system default microphone, "" if unknown
 
+    // Where the processed voice goes. Linux creates its own virtual microphone, so there's no choice.
+    // Windows sends it to an output device, normally a virtual audio cable the user installed; apps then
+    // record from the cable's other end (virtualMicName()).
+    virtual bool hasOutputChoice() const { return false; }
+    virtual std::vector<InputDevice> outputDevices() const { return {}; }
+    virtual void setOutputDevice(const std::string &id) { (void)id; } // "" = pick a virtual cable automatically
+    virtual std::string outputDevice() const { return {}; }           // the device in use, "" = none
+    // What apps should pick as their microphone; "" = use BackendConfig::virtualMicDescription.
+    virtual std::string virtualMicName() const { return {}; }
+
     // Callbacks are invoked on backend threads; receivers must marshal to their own thread.
     std::function<void(std::vector<InputDevice>)> onDevicesChanged;
     std::function<void()> onStateChanged;
     std::function<void()> onConnectionLost;      // owner should call start() again (from its own thread)
     std::function<void()> onDefaultInputChanged;
+    std::function<void()> onOutputsChanged;      // outputDevices(), outputDevice() or virtualMicName() changed
+    std::function<void(const std::string &)> onLog; // diagnostic line for the log (never called from a real-time path)
+
+    // Setup problems worth showing even while audio runs (e.g. a setup that loops sound back), "" = none.
+    virtual std::string warning() const { return {}; }
 };
 
 // Creates the backend for this platform.
