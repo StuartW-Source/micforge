@@ -451,9 +451,9 @@ private:
             c.monitorName = nameOfLocked(c.monitor);
             c.inputMissing = !m_wantInput.empty() && c.input.empty();
             c.haveAnyMic = std::any_of(m_captures.begin(), m_captures.end(), [&](const Endpoint &e) { return e.id != m_cableCapture.id; });
-            if (!(c == m_config)) {
+            if (!(c == m_config) || m_configGen.load() == 0) {
                 m_config = c;
-                ++m_configGen;
+                ++m_configGen; // the first publish (after the first device scan) is generation 1
                 SetEvent(m_wakeAudio);
             }
             std::string w;
@@ -608,13 +608,16 @@ private:
 
         while (!m_quit) {
             const int64_t now = nowMs();
-            if (const uint64_t g = m_configGen.load(); g != gen) {
+            // Nothing to do until the control thread has scanned the devices once (else "no microphone").
+            if (const uint64_t g = m_configGen.load(); g != 0 && g != gen) {
                 gen = g;
                 { std::lock_guard lk(m_mutex); cfg = m_config; }
+                if (capSlot.wanted() != cfg.input) capError.clear(); // a different device: old errors don't apply
+                if (outSlot.wanted() != cfg.output) outError.clear();
                 capSlot.want(cfg.input);
                 outSlot.want(cfg.output);
                 monSlot.want(cfg.monitor);
-                status();
+                if (!capSlot.shouldOpen(nowMs()) && !outSlot.shouldOpen(nowMs())) status(); // else after opening
             }
             // Close what is no longer wanted.
             if (capSlot.shouldClose()) { cap.close(); capSlot.closed(); m_lastPacketMs = 0; log("closed the microphone"); }

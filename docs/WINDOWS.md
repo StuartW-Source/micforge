@@ -35,3 +35,22 @@ being tested by the user on Windows 11. Nothing here is verified on real hardwar
 ## Acceptance still to check on real Windows 11
 Opens; finds the microphone; processed voice reaches Discord/OBS through the cable; Listen works; unplugging and
 re-plugging the mic recovers; autostart; settings persist; CPU and latency measured (Diagnostics).
+
+## Local Windows 11 test VM (2026-12-06)
+`win11-micforge` (libvirt `qemu:///system`, 8 GB, 6 threads, 80 GB qcow2, swtpm TPM 2.0, OVMF Secure Boot,
+ich9 sound via SPICE, e1000e NAT). Windows 11 Pro build 26300, local account `stuart-windows`, OpenSSH
+server with key `~/.ssh/micforge_vm` (known hosts `~/.ssh/micforge_vm_known_hosts`), SPICE guest tools
+(clipboard), Sysinternals Autologon. VB-CABLE 4.5 installed silently (`VBCABLE_Setup_x64.exe -i -h`).
+Restore point: volume `win11-micforge-clean-install.qcow2` (clean Windows, before VB-CABLE): shut the VM
+down and `vol-clone` it back over `win11-micforge.qcow2`. Host firewall: `ufw allow in on virbr0` and route
+rules (else no DHCP).
+- Programs started over SSH run in a hidden session: launch GUI apps on the desktop with a scheduled task
+  (`schtasks /create ... /it /rl highest`, then `schtasks /run`).
+- Audio checks: ffmpeg (`C:\MicForgeTest\bin`) records `dshow` devices; `volumedetect` gives levels.
+- `Disable-PnpDevice` fails on this build for audio devices; restart `Audiosrv` to simulate losing every
+  device at once.
+
+Findings: the zip lacked the Microsoft C++ runtime (0xC0000135 on a fresh Windows; fixed). Audio service
+restart: no reopen attempts while devices were gone, each stream reopened once when they returned. VB-CABLE
+4.5 adds two playback ends ("CABLE Input" and "CABLE In 16 Ch"); MicForge picks "CABLE Input".
+
