@@ -222,6 +222,9 @@ public:
     Q_INVOKABLE void setParam(const QString &key, double value);
     Q_INVOKABLE void resetParam(const QString &key);
     Q_INVOKABLE void addEffect(const QString &name);    // "noise", "deess", "eq"
+    // New order of the movable effects, as their position keys ("posComp", "posEq", ...), earliest first.
+    // Keys not listed keep their relative order after the listed ones. One undo step.
+    Q_INVOKABLE void reorderEffects(const QStringList &posKeys, const QString &label);
     Q_INVOKABLE void removeEffect(const QString &name);
     Q_INVOKABLE void loadPreset(const QString &name);
     Q_INVOKABLE void savePreset(const QString &name);

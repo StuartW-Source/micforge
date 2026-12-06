@@ -2,6 +2,24 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
+## [0.3.3] - 2026-12-06
+
+### Added
+- **Update notifications.** MicForge asks once whether to check for updates (nothing is contacted before you
+  agree). Then it asks GitHub once a day and tells you when a new version is out, with "What's new" (the
+  release notes) and "Skip this version". Settings > Updates: on/off and "Check now".
+- **Windows: update from inside MicForge.** "Download and install" fetches the new version, checks it against
+  the SHA-256 GitHub publishes, and "Restart and install" swaps the program folder after MicForge closes,
+  starts the new version and keeps your settings. If anything fails, the previous version is put back.
+- **Linux:** the package manager owns the install, so MicForge shows the update command (`paru -Syu
+  micforge`) with a Copy button.
+- **Reorder your effects.** Drag effects in the chain (Effects page) into any order, or use "◀ Earlier" /
+  "Later ▶" (Ctrl+Left/Right on a focused tile). The core, Input → Noise Removal → Hum Removal → Low Cut → Voice
+  Gate, always runs first in that order (so the gate hears your clean voice) and Output with the limiter
+  always last. The order is saved, can be undone, and is part of presets; a change dips the sound for 10 ms
+  instead of clicking. Your plugins can go anywhere among the movable effects. With the default order the
+  sound is exactly as before (checked sample by sample).
+
 ## [0.3.2] - 2026-12-06
 
 ### Fixed

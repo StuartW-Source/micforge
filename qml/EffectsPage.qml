@@ -26,16 +26,59 @@ ColumnLayout {
             Repeater {
                 model: app.visibleStages
                 Row {
+                    id: cell
                     spacing: 0
-                    ChainTile {
-                        number: index + 1
-                        title: modelData.title
-                        accent: modelData.accent
-                        enableParam: modelData.enable
-                        selected: app.selected === modelData.id
-                        status: app.stageStatus(modelData.id)
-                        activity: app.stageActivity(modelData.id)
-                        onClicked: app.selected = modelData.id
+                    z: tile.Drag.active ? 100 : 0
+                    readonly property bool movable: !!modelData.pos
+                    // A slot that stays in place; the tile inside it can be dragged onto another movable slot.
+                    Item {
+                        width: tile.width
+                        height: tile.height
+                        DropArea {
+                            anchors.fill: parent
+                            enabled: cell.movable
+                            keys: ["micforge-stage"]
+                            onDropped: (drop) => app.moveStage(drop.source.stageId, app.movableIndex(modelData.id))
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Theme.radius
+                                color: "transparent"
+                                border.color: modelData.accent
+                                border.width: 2
+                                visible: parent.containsDrag && parent.drag.source !== tile
+                            }
+                        }
+                        ChainTile {
+                            id: tile
+                            readonly property string stageId: modelData.id
+                            number: index + 1
+                            title: modelData.title
+                            accent: modelData.accent
+                            enableParam: modelData.enable
+                            selected: app.selected === modelData.id
+                            status: app.stageStatus(modelData.id)
+                            activity: app.stageActivity(modelData.id)
+                            movable: cell.movable
+                            fixedCore: !cell.movable && modelData.id !== "input" && modelData.id !== "output"
+                            onClicked: app.selected = modelData.id
+                            onMoveBy: (d) => app.moveStage(modelData.id, app.movableIndex(modelData.id) + d)
+                            Drag.active: dragger.active
+                            Drag.keys: ["micforge-stage"]
+                            Drag.source: tile
+                            Drag.hotSpot.x: width / 2
+                            Drag.hotSpot.y: height / 2
+                            opacity: dragger.active ? 0.85 : 1
+                            DragHandler {
+                                id: dragger
+                                enabled: cell.movable
+                                yAxis.enabled: false
+                                onActiveChanged: {
+                                    if (active) { app.selected = modelData.id; return }
+                                    tile.Drag.drop()
+                                    tile.x = 0
+                                }
+                            }
+                        }
                     }
                     Item {
                         width: 18; height: 84
@@ -69,6 +112,37 @@ ColumnLayout {
                 }
                 FocusRing {}
             }
+        }
+    }
+
+    // Moving the selected effect without a mouse, and what can move.
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Theme.sp2
+        readonly property bool movable: !!(app.selectedDef && app.selectedDef.pos)
+        readonly property int at: movable ? app.movableIndex(app.selected) : -1
+        PillButton {
+            visible: parent.movable
+            text: "◀ Earlier"
+            enabled: parent.at > 0
+            implicitHeight: Theme.controlHeightSm
+            onClicked: app.moveStage(app.selected, parent.at - 1)
+        }
+        PillButton {
+            visible: parent.movable
+            text: "Later ▶"
+            enabled: parent.at >= 0 && parent.at < app.movableCount() - 1
+            implicitHeight: Theme.controlHeightSm
+            onClicked: app.moveStage(app.selected, parent.at + 1)
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            color: Theme.textFaint
+            font.pixelSize: Theme.fsSmall
+            text: parent.movable
+                  ? "Drag effects to change their order, or use these buttons (Ctrl+Left/Right on a focused tile). The core, Input to Voice Gate, always comes first and Output last."
+                  : "The core, Input to Voice Gate, always runs first in this order so the gate hears your clean voice. Effects after it can be dragged into any order."
         }
     }
 

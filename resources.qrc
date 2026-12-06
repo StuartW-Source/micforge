@@ -60,6 +60,7 @@
     <file>qml/ToggleSwitch.qml</file>
     <file>qml/ToolTipLite.qml</file>
     <file>qml/VoiceSetup.qml</file>
+    <file>qml/UpdateDialog.qml</file>
     <file>qml/ZoneBar.qml</file>
     <file>icons/micforge.svg</file>
   </qresource>

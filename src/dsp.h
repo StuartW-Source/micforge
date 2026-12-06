@@ -633,6 +633,9 @@ private:
               deRedMax = 0, vadMax = 0;
         bool anyOpen = false;
 
+        // A new effect order: swap once the dip has reached silence (see the output loop).
+        if (orderPending && reorderGain <= 0.0f) { order = pendingOrder; orderPending = false; }
+
         // Fully bypassed (and not fading): raw mic with input gain only.
         const bool fullBypass = fBypass.on && fBypass.mix >= 1.0f;
         if (!fullBypass) resetStartingStages();
@@ -826,82 +829,116 @@ private:
             // 4a. Breath reduction (opt-in).
             if (fBreath.running()) x = fBreath.apply(x, breath.process(x));
 
-            // 4b. Auto level: steer your speaking level to a target (frozen in pauses).
-            if (fAl.running()) x = fAl.apply(x, al.process(x, fGate.on ? gateIsOpen : true));
-
-            // 5. Compressor (feed-forward, soft knee, log domain).
-            if (fComp.running()) {
-                const float xl = linToDb(std::fabs(x));
-                compLvlDb = std::max(compLvlDb, xl);
-                float yg;
-                const float over = xl - cThr;
-                if (2 * over < -cKnee) yg = xl;
-                else if (cKnee > 0 && 2 * std::fabs(over) <= cKnee) {
-                    const float t = over + cKnee / 2;
-                    yg = xl + (1.0f / cRatio - 1.0f) * t * t / (2 * cKnee);
-                } else yg = cThr + over / cRatio;
-                const float gr = xl - yg;
-                const float c = gr > compGrDb ? cAtk : cRel;
-                compGrDb = gr + (compGrDb - gr) * c;
-                compRed = std::max(compRed, compGrDb);
-                x = fComp.apply(x, x * dbToLin(cMakeupS.next() - compGrDb));
-            }
-
-            // 6. De-esser: a high shelf that dips only while the "S" band is too loud.
-            if (fDeess.running()) {
-                const float a = std::fabs(deHp.process(x));
-                deEnv = a > deEnv ? deAtk * deEnv + (1 - deAtk) * a : deRel * deEnv + (1 - deRel) * a;
-                const float over = linToDb(deEnv) - deThr;
-                const float want = over > 0 ? std::min(deMax, over * 0.75f) : 0.0f; // 4:1
-                deRed = want > deRed ? want + (deRed - want) * deAtk : want + (deRed - want) * deRelG;
-                deRedMax = std::max(deRedMax, deRed);
-                if ((++deCount & 31) == 0 && std::fabs(deRed - deShelfDb) > 0.05f) {
-                    deShelfDb = deRed;
-                    deShelf.set(Biquad::HighShelf, fs, deFreq * 0.7f, 0.7071, -deRed);
-                }
-                x = fDeess.apply(x, deShelf.process(x));
-            }
-
-            // 6b. Voice changer (fun).
-            if (fVc.running()) x = fVc.apply(x, vc.process(x, vcLo, vcHi, vcBpHp, vcBpLp));
-
-            // 7. Equaliser.
-            if (fEq.running()) {
-                float y = x;
-                for (int b = 0; b < 5; ++b)
-                    if (eq[b].audible()) y = eq[b].process(y);
-                x = fEq.apply(x, y);
-            }
-
-            // 8. Tone.
-            if (fTone.running()) {
-                float y = x;
-                for (int b = 0; b < 3; ++b)
-                    if (tone[b].audible()) y = tone[b].process(y);
-                x = fTone.apply(x, y);
-            }
-
+            gateOpenBuf[i] = fGate.on ? gateIsOpen : true; // Auto Level freezes in pauses
             out[i] = x;
         }
 
-        // 8a. Your plugins (VST3 / LV2). They work on whole blocks, so they run between two sample loops.
-        if (!fullBypass && pluginsOn && blockHook) blockHook(blockCtx, out, n);
+        // 5. The effects after the core, in the order the user chose (positions in Params, see
+        //    params.h "Pos*"). Each one processes the whole block in turn: the same result as running
+        //    them sample by sample, and plugins (which work on blocks) can sit anywhere among them.
+        if (!fullBypass) {
+            for (int k = 0; k < kMovable; ++k) {
+                switch (order[size_t(k)]) {
+                case MsAutoLevel:
+                    if (fAl.running()) for (int i = 0; i < n; ++i) out[i] = fAl.apply(out[i], al.process(out[i], gateOpenBuf[i]));
+                    break;
+                case MsComp: // feed-forward, soft knee, log domain
+                    if (!fComp.running()) break;
+                    for (int i = 0; i < n; ++i) {
+                        const float x = out[i];
+                        const float xl = linToDb(std::fabs(x));
+                        compLvlDb = std::max(compLvlDb, xl);
+                        float yg;
+                        const float over = xl - cThr;
+                        if (2 * over < -cKnee) yg = xl;
+                        else if (cKnee > 0 && 2 * std::fabs(over) <= cKnee) {
+                            const float t = over + cKnee / 2;
+                            yg = xl + (1.0f / cRatio - 1.0f) * t * t / (2 * cKnee);
+                        } else yg = cThr + over / cRatio;
+                        const float gr = xl - yg;
+                        const float c = gr > compGrDb ? cAtk : cRel;
+                        compGrDb = gr + (compGrDb - gr) * c;
+                        compRed = std::max(compRed, compGrDb);
+                        out[i] = fComp.apply(x, x * dbToLin(cMakeupS.next() - compGrDb));
+                    }
+                    break;
+                case MsDeess: // a high shelf that dips only while the "S" band is too loud
+                    if (!fDeess.running()) break;
+                    for (int i = 0; i < n; ++i) {
+                        const float x = out[i];
+                        const float a = std::fabs(deHp.process(x));
+                        deEnv = a > deEnv ? deAtk * deEnv + (1 - deAtk) * a : deRel * deEnv + (1 - deRel) * a;
+                        const float over = linToDb(deEnv) - deThr;
+                        const float want = over > 0 ? std::min(deMax, over * 0.75f) : 0.0f; // 4:1
+                        deRed = want > deRed ? want + (deRed - want) * deAtk : want + (deRed - want) * deRelG;
+                        deRedMax = std::max(deRedMax, deRed);
+                        if ((++deCount & 31) == 0 && std::fabs(deRed - deShelfDb) > 0.05f) {
+                            deShelfDb = deRed;
+                            deShelf.set(Biquad::HighShelf, fs, deFreq * 0.7f, 0.7071, -deRed);
+                        }
+                        out[i] = fDeess.apply(x, deShelf.process(x));
+                    }
+                    break;
+                case MsVc:
+                    if (fVc.running()) for (int i = 0; i < n; ++i) out[i] = fVc.apply(out[i], vc.process(out[i], vcLo, vcHi, vcBpHp, vcBpLp));
+                    break;
+                case MsEq:
+                    if (!fEq.running()) break;
+                    for (int i = 0; i < n; ++i) {
+                        float y = out[i];
+                        for (int b = 0; b < 5; ++b)
+                            if (eq[b].audible()) y = eq[b].process(y);
+                        out[i] = fEq.apply(out[i], y);
+                    }
+                    break;
+                case MsTone:
+                    if (!fTone.running()) break;
+                    for (int i = 0; i < n; ++i) {
+                        float y = out[i];
+                        for (int b = 0; b < 3; ++b)
+                            if (tone[b].audible()) y = tone[b].process(y);
+                        out[i] = fTone.apply(out[i], y);
+                    }
+                    break;
+                case MsPlugins: // VST3 / LV2: whole blocks
+                    if (pluginsOn && blockHook) blockHook(blockCtx, out, n);
+                    break;
+                case MsWarmth:
+                    if (fWarm.running()) for (int i = 0; i < n; ++i) out[i] = fWarm.apply(out[i], warm.process(out[i]));
+                    break;
+                case MsExciter: // full-wave rectifying the treble creates new harmonics an octave up: "sparkle"
+                    if (!fEx.running()) break;
+                    for (int i = 0; i < n; ++i) {
+                        const float x = out[i];
+                        const float hp = exHp.process(x);
+                        out[i] = fEx.apply(x, x + exAmtS.next() * (0.6f * exHp2.process(std::fabs(hp)) + 0.35f * hp));
+                    }
+                    break;
+                case MsDoubler:
+                    if (fDbl.running()) for (int i = 0; i < n; ++i) out[i] = fDbl.apply(out[i], dbl.process(out[i]));
+                    break;
+                case MsEcho:
+                    if (fEcho.running()) for (int i = 0; i < n; ++i) out[i] = fEcho.apply(out[i], echo.process(out[i]));
+                    break;
+                case MsReverb:
+                    if (fRev.running()) for (int i = 0; i < n; ++i) out[i] = fRev.apply(out[i], rev.process(out[i]));
+                    break;
+                default: break;
+                }
+            }
+        }
 
         for (int i = 0; i < n && !fullBypass; ++i) {
             float x = out[i];
 
-            // 8b. Character and space.
-            if (fWarm.running()) x = fWarm.apply(x, warm.process(x));
-            if (fEx.running()) {
-                // Full-wave rectifying the treble creates new harmonics an octave up: "sparkle".
-                const float hp = exHp.process(x);
-                x = fEx.apply(x, x + exAmtS.next() * (0.6f * exHp2.process(std::fabs(hp)) + 0.35f * hp));
+            // A new effect order takes effect at a block boundary, inside a 10 ms dip, so it never clicks.
+            if (reorderGain < 1.0f || orderPending) {
+                if (orderPending) reorderGain = std::max(0.0f, reorderGain - reorderStep);
+                else reorderGain = std::min(1.0f, reorderGain + reorderStep);
+                x *= reorderGain;
             }
-            if (fDbl.running()) x = fDbl.apply(x, dbl.process(x));
-            if (fEcho.running()) x = fEcho.apply(x, echo.process(x));
-            if (fRev.running()) x = fRev.apply(x, rev.process(x));
 
-            // 9. Output gain then limiter (never lets the signal clip).
+            // 6. Output gain then limiter (never lets the signal clip).
             x *= outGainS.next();
             if (fLim.running()) {
                 limDelay[limPos] = x;
@@ -971,6 +1008,20 @@ private:
     void update(const Params &p) {
         const bool jump = !configured; // the first configuration applies at once; later changes glide
         configured = true;
+        // Effect order: sort the movable effects by their positions (ties keep the default order).
+        {
+            std::array<uint8_t, kMovable> want{};
+            for (int k = 0; k < kMovable; ++k) want[size_t(k)] = uint8_t(k);
+            std::stable_sort(want.begin(), want.end(), [&](uint8_t a, uint8_t b) {
+                return p.get(PosAutoLevel + a) < p.get(PosAutoLevel + b);
+            });
+            reorderStep = 1.0f / (0.010f * fs);
+            if (jump || !orderKnown) { order = want; orderPending = false; orderKnown = true; }
+            else if (want != (orderPending ? pendingOrder : order)) {
+                if (want == order) orderPending = false; // changed back before the swap: just fade back in
+                else { pendingOrder = want; orderPending = true; }
+            }
+        }
         channel = int(p.get(InputChannel) + 0.5f);
         inGainS.configure(fs); inGainS.set(dbToLin(p.get(InputGain)), jump);
         fBypass.set(p.get(Bypass) > 0.5f, jump, fs);
@@ -1097,6 +1148,13 @@ private:
 
     static constexpr int kMaxBlock = 1024;
     std::array<float, kMaxBlock> raw{}; // input after channel + gain (for the bypass crossfade)
+    std::array<bool, kMaxBlock> gateOpenBuf{}; // gate state per sample, for Auto Level (which runs after the core)
+    // The movable effects, in the order the user chose (see params.h Pos*). Changes wait for a 10 ms dip.
+    enum MovableStage : uint8_t { MsAutoLevel, MsComp, MsDeess, MsVc, MsEq, MsTone, MsPlugins, MsWarmth, MsExciter,
+                                  MsDoubler, MsEcho, MsReverb, kMovable };
+    std::array<uint8_t, kMovable> order{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, pendingOrder{};
+    bool orderPending = false, orderKnown = false;
+    float reorderGain = 1.0f, reorderStep = 1.0f / 480.0f;
     StageFade fBypass, fNoise, fHum, fLowCut, fGate, fBreath, fAl, fComp, fDeess, fVc, fEq, fTone, fWarm, fEx, fDbl, fEcho, fRev, fLim;
 
     int channel = 0;

@@ -138,6 +138,9 @@ enum ParamId {
     VcWhisper,      // % breathy/whispered (random phase in the formant shifter)
     GateWordStarts, // 1 = open early for words that start with a hiss (s, f, h), confirmed by your voice within 150 ms
     NoiseKeepConsonants, // 1 = Noise Removal lets "s", "sh", "f" through while you talk (RNNoise tends to remove them)
+    // Order of the effects after the core (input, noise removal, hum, low cut, gate, breath stay first; output
+    // gain and limiter stay last). Each is a position 0..11; lower runs earlier; ties keep the default order.
+    PosAutoLevel, PosComp, PosDeess, PosVc, PosEq, PosTone, PosPlugins, PosWarmth, PosExciter, PosDoubler, PosEcho, PosReverb,
     PARAM_COUNT
 };
 
@@ -280,6 +283,18 @@ inline constexpr ParamDef kParams[PARAM_COUNT] = {
     {"vcWhisper",      0,     0,    100},
     {"gateWordStarts", 1,     0,    1},
     {"noiseKeepConsonants", 1, 0,   1},
+    {"posAutoLevel",   0,     0,    11},
+    {"posComp",        1,     0,    11},
+    {"posDeess",       2,     0,    11},
+    {"posVc",          3,     0,    11},
+    {"posEq",          4,     0,    11},
+    {"posTone",        5,     0,    11},
+    {"posPlugins",     6,     0,    11},
+    {"posWarmth",      7,     0,    11},
+    {"posExciter",     8,     0,    11},
+    {"posDoubler",     9,     0,    11},
+    {"posEcho",       10,     0,    11},
+    {"posReverb",     11,     0,    11},
 };
 
 } // namespace mf
@@ -294,6 +309,6 @@ constexpr bool keyIs(int id, const char *k) {
 static_assert(keyIs(InputGain, "inputGain") && keyIs(GateAdded, "gateAdded") && keyIs(GateTiltDir, "gateTiltDir") &&
               keyIs(AutoLevelSpeed, "autoLevelSpeed") && keyIs(CompMakeup, "compMakeup") && keyIs(VcMix, "vcMix") &&
               keyIs(Eq5Q, "eq5Q") && keyIs(ToneAir, "toneAir") && keyIs(PluginsOn, "pluginsOn") && keyIs(ReverbMix, "reverbMix") &&
-              keyIs(Bypass, "bypass") && keyIs(Mute, "mute") && keyIs(GateAdaptive, "gateAdaptive") && keyIs(GateVadThreshold, "gateVadThreshold") && keyIs(LowCutPlosive, "lowCutPlosive") && keyIs(BreathAmount, "breathAmount") && keyIs(VcWhisper, "vcWhisper") && keyIs(GateWordStarts, "gateWordStarts") && keyIs(NoiseKeepConsonants, "noiseKeepConsonants"),
+              keyIs(Bypass, "bypass") && keyIs(Mute, "mute") && keyIs(GateAdaptive, "gateAdaptive") && keyIs(GateVadThreshold, "gateVadThreshold") && keyIs(LowCutPlosive, "lowCutPlosive") && keyIs(BreathAmount, "breathAmount") && keyIs(VcWhisper, "vcWhisper") && keyIs(GateWordStarts, "gateWordStarts") && keyIs(NoiseKeepConsonants, "noiseKeepConsonants") && keyIs(PosAutoLevel, "posAutoLevel") && keyIs(PosReverb, "posReverb"),
               "kParams rows are out of step with the ParamId enum");
 } // namespace mf

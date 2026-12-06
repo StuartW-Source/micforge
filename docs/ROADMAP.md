@@ -187,7 +187,7 @@ No dependency is added unless it clearly improves results; all data local and de
 GitHub Actions (build, tests, makepkg, namcap), CHANGELOG/versioning, README refresh, uninstall script,
 publish AUR packages (with approval).
 
-### Next — In-app update notifications and updater (requested 2026-12-06)
+### In-app update notifications and updater (requested 2026-12-06; built 2026-12-06, `src/updater.*`)
 MicForge tells you when a new version is out and, where the system allows it, updates itself.
 - **Check:** at start-up and once a day, ask GitHub for the latest release (`api.github.com/repos/StuartW-Source/
   micforge/releases/latest`); an option in Settings to turn checks off (privacy: no data sent beyond the request
@@ -197,7 +197,9 @@ MicForge tells you when a new version is out and, where the system allows it, up
 - **Linux (AUR):** a pacman-managed install must be updated by the package manager, not by MicForge: show
   "Update available" with the command (`paru -Syu micforge`) or open the system's software updater; a
   `~/.local` (install.sh) copy could update itself.
-- Open questions: signed releases/checksums in CI; how a failed update rolls back; beta channel.
+- Built as described: opt-in (asked once), GitHub `releases/latest`, SHA-256 from GitHub's asset digest, Windows
+  update step in PowerShell (backup copy, copy over, start, restore on failure; log `%LOCALAPPDATA%\MicForge\
+  MicForge\update.log`). Still open: code signing (SmartScreen), an installer, a beta channel.
 
 ### Phases 8–10 — Windows
 Feasibility (WASAPI backend + existing virtual cable as Path A), then native backend, then

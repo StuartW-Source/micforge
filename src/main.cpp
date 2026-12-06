@@ -1,5 +1,6 @@
 #include "controller.h"
 #include "startup.h"
+#include "updater.h"
 #include "plugins/remoteplugin.h"
 
 #ifdef MICFORGE_PIPEWIRE
@@ -141,6 +142,10 @@ int main(int argc, char *argv[]) {
     QQuickStyle::setStyle("Fusion");
 
     Controller controller(info);
+    // Created before the QML engine so it outlives it. Update notifications (asks first; never in safe mode). On Windows it can install an update, which
+    // needs MicForge to quit so the update step can replace the program folder.
+    mf::Updater updater(MICFORGE_VERSION, !info.safeMode);
+    QObject::connect(&updater, &mf::Updater::quitRequested, &app, &QApplication::quit, Qt::QueuedConnection);
     QQmlApplicationEngine engine;
     QStringList qmlErrors;
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, [&](const QList<QQmlError> &warnings) {
@@ -151,11 +156,13 @@ int main(int argc, char *argv[]) {
     });
     auto *ctx = engine.rootContext();
     ctx->setContextProperty("controller", &controller);
+    ctx->setContextProperty("updater", &updater);
     ctx->setContextProperty("trayAvailable", QSystemTrayIcon::isSystemTrayAvailable() && !testInstance);
     // Development aids for screenshots: open a given page / the voice setup on launch.
     ctx->setContextProperty("initialPage", qEnvironmentVariable("MICFORGE_PAGE"));
     ctx->setContextProperty("initialSetup", qEnvironmentVariableIsSet("MICFORGE_SETUP"));
     ctx->setContextProperty("initialLibrary", qEnvironmentVariableIsSet("MICFORGE_LIBRARY"));
+    ctx->setContextProperty("initialUpdateDialog", qEnvironmentVariableIsSet("MICFORGE_UPDATE_DIALOG")); // screenshot aid
     if (qEnvironmentVariableIsSet("MICFORGE_TEST") && qEnvironmentVariableIsSet("MICFORGE_MICTEST_DEMO"))
         controller.micTest()->loadDemoTake(); // screenshot aid: synthetic takes, no microphone involved
     ctx->setContextProperty("initialTheme", qEnvironmentVariable("MICFORGE_THEME")); // screenshot aid: dark | light

@@ -256,6 +256,7 @@ QString undoLabelFor(const QString &key) {
         {"deess", "De-esser"}, {"vc", "Voice Changer"}, {"eq", "Equaliser"}, {"tone", "Tone"},
         {"plugins", "Plugins"}, {"warmth", "Warmth"}, {"exciter", "Exciter"}, {"doubler", "Doubler"},
         {"echo", "Echo"}, {"reverb", "Reverb"}, {"output", "Output"}, {"limiter", "Limiter"}, {"need", "Setup answers"},
+        {"pos", "Effect order"},
         {"mic", "Setup answers"}};
     for (const auto &[p, name] : prefixes)
         if (key.startsWith(QLatin1String(p))) return key.endsWith("Added") ? QString("Add/remove %1").arg(name) : QString(name);
@@ -302,6 +303,20 @@ void Controller::addEffect(const QString &name) {
 }
 
 void Controller::removeEffect(const QString &name) { setParam(name + "Added", 0); }
+
+void Controller::reorderEffects(const QStringList &posKeys, const QString &label) {
+    QStringList all;
+    for (int id = PosAutoLevel; id <= PosReverb; ++id) all << QString::fromLatin1(kParams[id].key);
+    // Current order of every movable effect (by position, ties by default order).
+    std::stable_sort(all.begin(), all.end(), [this](const QString &a, const QString &b) {
+        return m_params.value(a).toDouble() < m_params.value(b).toDouble();
+    });
+    QStringList order;
+    for (const QString &k : posKeys) if (all.contains(k) && !order.contains(k)) order << k;
+    for (const QString &k : all) if (!order.contains(k)) order << k;
+    UndoGroup group(this, label.isEmpty() ? tr("Effect order") : label);
+    for (int i = 0; i < order.size(); ++i) setParam(order[i], i);
+}
 
 void Controller::saveNow() {
     if (m_startup.safeMode) return; // safe mode never overwrites the user's configuration

@@ -782,6 +782,30 @@ int main() {
         check(env.size() == 400 && env[0] == 1.0f && env[399] > 0.25f, "levels: waveform envelope", env[399]);
         check(!analyseLevels(x.data(), 1000, 48000).valid, "levels: too-short take is rejected", 0);
     }
+    { // Movable effects: the order changes the sound, a change never clicks, and the default order is unchanged.
+        const auto v = synthVoice(48000 * 3, 0.3f, 0.3);
+        std::vector<float> in(v.size() * 2); for (size_t i = 0; i < v.size(); ++i) in[2 * i] = v[i];
+        auto setup = [](Params &q) {
+            allOff(q);
+            q.set(CompAdded, 1); q.set(CompOn, 1); q.set(CompThreshold, -30); q.set(CompRatio, 10); q.set(CompMakeup, 0);
+            q.set(EqAdded, 1); q.set(EqOn, 1); q.set(Eq2Freq, 1000); q.set(Eq2Gain, 12); q.set(Eq2Q, 0.7f);
+        };
+        Params a; setup(a);                                   // default: compressor, then EQ
+        Params b; setup(b); b.set(PosComp, 4); b.set(PosEq, 1); // EQ moved before the compressor
+        const auto ya = run(a, in), yb = run(b, in);
+        const double la = rmsDb(ya, 24000, 120000), lb = rmsDb(yb, 24000, 120000);
+        check(std::fabs(la - lb) > 3, "effect order: EQ before vs after the compressor sounds different (dB)", la - lb);
+        // Equal positions keep the default order (old settings/presets have no positions at all).
+        Params c; setup(c); for (int k = PosAutoLevel; k <= PosReverb; ++k) c.set(k, 0);
+        check(std::fabs(rmsDb(run(c, in), 24000, 120000) - la) < 0.01, "effect order: ties keep the default order", 0);
+        // Swapping mid-stream: a 10 ms dip, never a click.
+        std::vector<float> tone(48000 * 2 * 2);
+        for (size_t i = 0; i < tone.size() / 2; ++i) tone[2 * i] = 0.2f * float(std::sin(2 * M_PI * 220 * double(i) / 48000));
+        Params d; setup(d);
+        const auto ys = runChange(d, tone, 48000, [](Params &q) { q.set(PosComp, 4); q.set(PosEq, 1); });
+        check(clickRatio(ys, 48000) < 3, "effect order: changing it mid-stream doesn't click (ratio)", clickRatio(ys, 48000));
+        check(rmsDb(ys, 48000 + 2400, 48000 + 7200) > rmsDb(ys, 24000, 40000) - 20, "effect order: sound comes back after the swap", 0);
+    }
     if (mf::rnnoise::available()) { // Noise Removal: the untouched path is delayed exactly like RNNoise's output
         const auto v = synthVoice(48000 * 3, 0.3f, 0.3);
         std::vector<float> in(v.size() * 2); for (size_t i = 0; i < v.size(); ++i) in[2 * i] = v[i];

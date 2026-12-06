@@ -30,6 +30,11 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.3" date="2026-12-06">
+      <description>
+        <p>Reorder your effects: drag anything after the core (Input to Voice Gate) into any order; the order is saved, undoable and part of presets. Update notifications (asked once, opt-in), and on Windows updating from inside MicForge.</p>
+      </description>
+    </release>
     <release version="0.3.2" date="2026-12-06">
       <description>
         <p>The Voice Gate no longer closes in the middle of words or cuts quiet "s" and "f" sounds at the start of words, and opens on time for loud speech after a Setup without other people recorded. First Windows test build.</p>

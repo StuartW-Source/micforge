@@ -158,3 +158,14 @@ A crash while *loading* a plugin is remembered and that plugin is disabled at ne
 - Calibration recordings: `~/.local/share/MicForge/MicForge/calib/*.f32`
 - Log + backups + launch guard: `~/.local/state/MicForge/MicForge/`
 - Test instance uses `MicForgeTest` in place of the second `MicForge`.
+
+## Effect order (2026-12-06)
+The chain is split in three: the **core** (input, noise removal, hum, low cut, gate, breath reduction) runs per
+sample in a fixed order; the **movable effects** (auto level, compressor, de-esser, voice changer, EQ, tone,
+plugins, warmth, exciter, doubler, echo, reverb) then each process the whole block in the order given by the
+`Pos*` parameters (sorted, ties keep the default order); **output gain, limiter, bypass and mute** finish.
+Running each effect over the block in turn gives the same samples as the old per-sample loop (verified
+bit-identical with every effect on) and lets block-based plugins sit anywhere. Auto Level gets the gate's
+per-sample state from a buffer. A new order waits for a 10 ms fade to silence, swaps at a block boundary and
+fades back in. `Controller::reorderEffects` writes all positions in one undo step.
+
