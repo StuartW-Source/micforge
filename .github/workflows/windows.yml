@@ -69,6 +69,12 @@ jobs:
           cp build/micforge.exe "$DIR/"
           windeployqt --release --qmldir qml --no-translations --no-system-d3d-compiler --no-opengl-sw "$DIR/micforge.exe"
           cp build-rnnoise/rnnoise.dll "$DIR/"
+          # Microsoft's C++ runtime, app-local (a fresh Windows doesn't have it, and then nothing starts:
+          # 0xC0000135, "DLL not found"). Microsoft allows redistributing these files.
+          CRT=$(ls -d "$(cygpath -u "$VCToolsRedistDir")"/x64/Microsoft.VC*.CRT | head -1)
+          echo "C++ runtime from $CRT"
+          cp "$CRT"/*.dll "$DIR/"
+          for f in vcruntime140.dll vcruntime140_1.dll msvcp140.dll; do test -f "$DIR/$f" || { echo "missing $f"; exit 1; }; done
           cp rnnoise-src/COPYING "$DIR/rnnoise-COPYING.txt"
           cp LICENSE "$DIR/LICENSE.txt"
           cp packaging/windows/README-windows.txt "$DIR/README.txt"
