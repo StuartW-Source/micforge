@@ -11,6 +11,19 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
   Diagnostics and start-at-login work as on Linux. Not yet on Windows: system-wide shortcuts, plugins in a
   separate process and plugin windows, LV2, an installer. See `docs/WINDOWS.md`.
 
+### Fixed (Windows test build)
+- **The audio streams were closed and reopened every 1-2 seconds** whenever something was missing or failing
+  (no cable yet, the cable set as the default microphone, a stream error), forever. That can upset audio
+  drivers and the Windows audio service. Each stream (microphone, cable, Listen) now recovers on its own,
+  a missing device never causes retries, failures wait longer each time (up to a minute), and at most six
+  reopen attempts a minute are made.
+- If VB-CABLE made itself the default Windows microphone, MicForge had no microphone; it now uses your
+  first real microphone. If Windows plays all sound into the cable (which loops call audio back), MicForge
+  shows a warning with the fix.
+- Windows' "reduce other sounds during calls" no longer turns MicForge's voice down by 80% in calls.
+- The Windows audio backend now writes what it does (devices opened, errors, retries) to the log.
+- Optional DLLs (rnnoise) are only loaded from MicForge's own folder or System32.
+
 ## [0.3.1] - 2026-11-28
 
 ### Fixed

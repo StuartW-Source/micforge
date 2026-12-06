@@ -8,6 +8,11 @@ in the room off your mic.
    Windows apps can only use a microphone that has a driver, so MicForge plays your processed voice into a
    virtual audio cable. VB-CABLE is free: https://vb-audio.com/Cable/  Run its installer as administrator,
    then restart Windows. (MicForge doesn't include or install any driver itself.)
+   Installing any audio driver briefly resets all your sound devices; that's normal, and so is the restart.
+   AFTER RESTARTING, check Settings > System > Sound: VB-CABLE often makes itself the default OUTPUT
+   ("CABLE Input") and default INPUT ("CABLE Output"). Set your speakers/headphones back as the default
+   output, otherwise call audio goes into the cable and the other people hear themselves (echo, feedback).
+   MicForge warns you at the top of its window if this is the case.
 
 2. Run MicForge
    Unzip this folder anywhere you like (for example Documents\MicForge) and run micforge.exe. If Windows

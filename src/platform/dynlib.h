@@ -29,7 +29,8 @@ public:
         std::string last;
         for (const char *n : names) {
 #ifdef _WIN32
-            handle = reinterpret_cast<void *>(LoadLibraryA(n));
+            // Only MicForge's own folder and System32: never the current folder or PATH (DLL planting).
+            handle = reinterpret_cast<void *>(LoadLibraryExA(n, nullptr, LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32));
             if (!handle) last = std::string(n) + ": not found";
 #else
             handle = dlopen(n, RTLD_NOW | RTLD_LOCAL);

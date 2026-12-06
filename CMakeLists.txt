@@ -168,6 +168,11 @@ if(MICFORGE_BUILD_TESTS)
     target_link_libraries(audiocore_test PRIVATE Qt6::Core Threads::Threads ${CMAKE_DL_LIBS})
     add_test(NAME audiocore COMMAND audiocore_test)
 
+    # Windows backend decisions (when to reopen streams, which mic, loop warnings): no Windows needed.
+    add_executable(streampolicy_test tests/streampolicy_test.cpp)
+    target_include_directories(streampolicy_test PRIVATE src)
+    add_test(NAME streampolicy COMMAND streampolicy_test)
+
     add_executable(privacy_test tests/privacy_test.cpp)
     target_include_directories(privacy_test PRIVATE src)
     target_link_libraries(privacy_test PRIVATE Qt6::Core)

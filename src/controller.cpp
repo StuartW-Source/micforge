@@ -132,6 +132,10 @@ Controller::Controller(const StartupInfo &startup, QObject *parent)
     m_backend->onDefaultInputChanged = [this] {
         QMetaObject::invokeMethod(this, [this] { adoptDefaultInputIfUnset(); }, Qt::QueuedConnection);
     };
+    m_backend->onLog = [this](const std::string &line) {
+        const QString l = QString::fromStdString(line);
+        QMetaObject::invokeMethod(this, [l] { qInfo("%s", qPrintable(l)); }, Qt::QueuedConnection);
+    };
     m_backend->onOutputsChanged = [this] {
         QMetaObject::invokeMethod(this, [this] { emit outputsChanged(); emit statusChanged(); }, Qt::QueuedConnection);
     };

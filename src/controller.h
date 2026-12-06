@@ -87,6 +87,7 @@ class Controller : public QObject {
     Q_PROPERTY(bool engineOk READ engineOk NOTIFY statusChanged)
     Q_PROPERTY(QString engineState READ engineState NOTIFY statusChanged)  // running / reconnecting / stopped
     Q_PROPERTY(QString engineError READ engineError NOTIFY statusChanged)
+    Q_PROPERTY(QString engineWarning READ engineWarning NOTIFY statusChanged) // setup that loops sound back, etc.
     // One overall state for the window, tray and diagnostics:
     // disconnected / connecting / no-input / muted / bypassed / processing
     Q_PROPERTY(QString appState READ appState NOTIFY statusChanged)
@@ -183,6 +184,7 @@ public:
     void setMuted(bool on) { setParam("mute", on ? 1 : 0); }
     Q_INVOKABLE void toggleMute() { setMuted(!muted()); }
     QString engineError() const;
+    QString engineWarning() const { return QString::fromStdString(m_backend->warning()); }
     bool safeMode() const { return m_startup.safeMode; }
     QString safeModeReason() const { return m_startup.safeModeReason; }
     QString damagedSettingsCopy() const { return m_startup.damagedSettingsCopy; }

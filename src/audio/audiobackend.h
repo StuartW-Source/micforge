@@ -58,6 +58,10 @@ public:
     std::function<void()> onConnectionLost;      // owner should call start() again (from its own thread)
     std::function<void()> onDefaultInputChanged;
     std::function<void()> onOutputsChanged;      // outputDevices(), outputDevice() or virtualMicName() changed
+    std::function<void(const std::string &)> onLog; // diagnostic line for the log (never called from a real-time path)
+
+    // Setup problems worth showing even while audio runs (e.g. a setup that loops sound back), "" = none.
+    virtual std::string warning() const { return {}; }
 };
 
 // Creates the backend for this platform.
