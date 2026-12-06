@@ -10,14 +10,23 @@ Rectangle {
     property string enableParam: ""
     property bool selected: false
     property int number: 1
+    property bool movable: false        // can be dragged to another place in the chain
+    property bool fixedCore: false      // core effect: always in the same place (shows a lock)
     signal clicked()
+    signal moveBy(int delta)            // Ctrl+Left / Ctrl+Right
 
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
-    Accessible.name: title + ": " + (on ? status : "off")
+    Accessible.name: title + ": " + (on ? status : "off") + (movable ? " (Ctrl+Left or Right moves it)" : "")
     Accessible.onPressAction: clicked()
     Keys.onSpacePressed: clicked()
     Keys.onReturnPressed: clicked()
+    Keys.onPressed: (e) => {
+        if (movable && (e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_Left || e.key === Qt.Key_Right)) {
+            moveBy(e.key === Qt.Key_Left ? -1 : 1)
+            e.accepted = true
+        }
+    }
 
     readonly property bool on: (enableParam === "" || controller.params[enableParam] > 0.5) && controller.params.bypass < 0.5
 
@@ -35,7 +44,7 @@ Rectangle {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: root.movable ? Qt.OpenHandCursor : Qt.PointingHandCursor
         onClicked: root.clicked()
     }
 
@@ -78,6 +87,20 @@ Rectangle {
         label: root.title + " on"
         accent: root.accent
         implicitWidth: 30; implicitHeight: 17
+    }
+
+    // Grip (movable) or lock (core: always in this place), bottom right above the activity bar.
+    Text {
+        visible: root.movable || root.fixedCore
+        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 10; bottomMargin: 18 }
+        text: root.movable ? "⠿" : "🔒"
+        color: Theme.textFaint
+        font.pixelSize: root.movable ? 14 : 10
+        HoverHandler { id: gripHover }
+        ToolTipLite {
+            visible: gripHover.hovered
+            text: root.movable ? "Drag to move this effect in the chain" : "Core effect: always runs in this place"
+        }
     }
 
     // Activity bar.

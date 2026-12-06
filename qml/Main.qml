@@ -34,6 +34,8 @@ ApplicationWindow {
     // ------------------------------------------------------------------ effects chain
     // Chain order = processing order in the engine. Everything except Input and Output can be
     // removed and re-added from the Effect Library ("optional" = the parameter prefix of xxAdded / xxOn).
+    // The core (Input to Voice Gate) always runs first and Output last; effects with a "pos" key can be
+    // reordered (positions are parameters, so they're saved, undoable and part of presets).
     readonly property var stageDefs: [
         { id: "input",     title: "Input",          accent: Theme.input,  enable: "",            optional: "",          file: "StageInput.qml" },
         { id: "noise",     title: "Noise Removal",  accent: Theme.noise,    enable: "noiseOn",     optional: "noise",     file: "StageNoise.qml",
@@ -44,33 +46,52 @@ ApplicationWindow {
           group: "Clean up", glyph: "⌒", blurb: "Removes rumble, desk bumps and boom." },
         { id: "gate",      title: "Voice Gate",     accent: Theme.gate,   enable: "gateOn",      optional: "gate",      file: "StageGate.qml",
           group: "Clean up", glyph: "◐", blurb: "Mutes the mic between your words and keeps other voices out." },
-        { id: "autolevel", title: "Auto Level",     accent: Theme.autolevel,    enable: "autoLevelOn", optional: "autoLevel", file: "StageAutoLevel.qml",
+        { id: "autolevel", title: "Auto Level",     accent: Theme.autolevel,    enable: "autoLevelOn", optional: "autoLevel", pos: "posAutoLevel", file: "StageAutoLevel.qml",
           group: "Shape", glyph: "⇅", blurb: "Keeps your volume steady automatically, quiet or loud." },
-        { id: "comp",      title: "Compressor",     accent: Theme.comp,   enable: "compOn",      optional: "comp",      file: "StageComp.qml",
+        { id: "comp",      title: "Compressor",     accent: Theme.comp,   enable: "compOn",      optional: "comp",      pos: "posComp", file: "StageComp.qml",
           group: "Shape", glyph: "▤", blurb: "Evens out loud and quiet moments." },
-        { id: "deess",     title: "De-esser",       accent: Theme.deess,    enable: "deessOn",     optional: "deess",     file: "StageDeess.qml",
+        { id: "deess",     title: "De-esser",       accent: Theme.deess,    enable: "deessOn",     optional: "deess",     pos: "posDeess", file: "StageDeess.qml",
           group: "Clean up", glyph: "ʃ", blurb: "Softens harsh S and T sounds." },
-        { id: "vc",        title: "Voice Changer",  accent: Theme.voice,    enable: "vcOn",        optional: "vc",        file: "StageVoice.qml",
+        { id: "vc",        title: "Voice Changer",  accent: Theme.voice,    enable: "vcOn",        optional: "vc",        pos: "posVc", file: "StageVoice.qml",
           group: "Fun", glyph: "☺", blurb: "Chipmunk, robot, monster, radio and more, with one-click presets." },
-        { id: "eq",        title: "Equaliser",      accent: Theme.eq,    enable: "eqOn",        optional: "eq",        file: "StageEq.qml",
+        { id: "eq",        title: "Equaliser",      accent: Theme.eq,    enable: "eqOn",        optional: "eq",        pos: "posEq", file: "StageEq.qml",
           group: "Shape", glyph: "∿", blurb: "Five draggable points for precise tone shaping." },
-        { id: "tone",      title: "Tone",           accent: Theme.tone,   enable: "toneOn",      optional: "tone",      file: "StageTone.qml",
+        { id: "tone",      title: "Tone",           accent: Theme.tone,   enable: "toneOn",      optional: "tone",      pos: "posTone", file: "StageTone.qml",
           group: "Shape", glyph: "♪", blurb: "Simple Bass, Presence and Air controls." },
-        { id: "plugins",   title: "Plugins",        accent: Theme.plugins,    enable: "pluginsOn",   optional: "plugins",   file: "StagePlugins.qml",
+        { id: "plugins",   title: "Plugins",        accent: Theme.plugins,    enable: "pluginsOn",   optional: "plugins",   pos: "posPlugins", file: "StagePlugins.qml",
           group: "Your plugins", glyph: "⧉", blurb: "Load your own VST3 and LV2 effects (LSP, Calf, x42 and more)." },
-        { id: "warmth",    title: "Warmth",         accent: Theme.warmth,    enable: "warmthOn",    optional: "warmth",    file: "StageWarmth.qml",
+        { id: "warmth",    title: "Warmth",         accent: Theme.warmth,    enable: "warmthOn",    optional: "warmth",    pos: "posWarmth", file: "StageWarmth.qml",
           group: "Shape", glyph: "◉", blurb: "Analogue-style saturation for a richer, rounder voice." },
-        { id: "exciter",   title: "Exciter",        accent: Theme.exciter,    enable: "exciterOn",   optional: "exciter",   file: "StageExciter.qml",
+        { id: "exciter",   title: "Exciter",        accent: Theme.exciter,    enable: "exciterOn",   optional: "exciter",   pos: "posExciter", file: "StageExciter.qml",
           group: "Shape", glyph: "✧", blurb: "Adds sparkle and clarity so you cut through." },
-        { id: "doubler",   title: "Doubler",        accent: Theme.doubler,    enable: "doublerOn",   optional: "doubler",   file: "StageDoubler.qml",
+        { id: "doubler",   title: "Doubler",        accent: Theme.doubler,    enable: "doublerOn",   optional: "doubler",   pos: "posDoubler", file: "StageDoubler.qml",
           group: "Space", glyph: "⧉", blurb: "Thicker, fuller voice, like two takes layered." },
-        { id: "echo",      title: "Echo",           accent: Theme.echo,    enable: "echoOn",      optional: "echo",      file: "StageEcho.qml",
+        { id: "echo",      title: "Echo",           accent: Theme.echo,    enable: "echoOn",      optional: "echo",      pos: "posEcho", file: "StageEcho.qml",
           group: "Space", glyph: "⟲", blurb: "Repeats that fade away. Subtle slapback to canyon." },
-        { id: "reverb",    title: "Reverb",         accent: Theme.reverb,    enable: "reverbOn",    optional: "reverb",    file: "StageReverb.qml",
+        { id: "reverb",    title: "Reverb",         accent: Theme.reverb,    enable: "reverbOn",    optional: "reverb",    pos: "posReverb", file: "StageReverb.qml",
           group: "Space", glyph: "◌", blurb: "Puts your voice in a room, hall or cathedral." },
         { id: "output",    title: "Output",         accent: Theme.output, enable: "",            optional: "",          file: "StageOutput.qml" }
     ]
-    readonly property var visibleStages: stageDefs.filter(s => s.optional === "" || p[s.optional + "Added"] > 0.5)
+    readonly property var orderedStages: {
+        var core = stageDefs.filter(s => !s.pos && s.id !== "output")
+        var movable = stageDefs.filter(s => !!s.pos).map((s, i) => ({ s: s, i: i }))
+        movable.sort((a, b) => (p[a.s.pos] - p[b.s.pos]) || (a.i - b.i))
+        return core.concat(movable.map(m => m.s)).concat(stageDefs.filter(s => s.id === "output"))
+    }
+    readonly property var visibleStages: orderedStages.filter(s => s.optional === "" || p[s.optional + "Added"] > 0.5)
+    // Move a movable effect to `toIndex` among the visible movable effects (0 = straight after the core).
+    function moveStage(id, toIndex) {
+        var vis = visibleStages.filter(s => !!s.pos)
+        var from = vis.findIndex(s => s.id === id)
+        if (from < 0) return
+        toIndex = Math.max(0, Math.min(vis.length - 1, toIndex))
+        if (toIndex === from) return
+        var moved = vis.splice(from, 1)[0]
+        vis.splice(toIndex, 0, moved)
+        controller.reorderEffects(vis.map(s => s.pos), "Move " + moved.title)
+    }
+    function movableIndex(id) { return visibleStages.filter(s => !!s.pos).findIndex(s => s.id === id) }
+    function movableCount() { return visibleStages.filter(s => !!s.pos).length }
     readonly property var addable: stageDefs.filter(s => s.optional !== "" && !(p[s.optional + "Added"] > 0.5))
     property string selected: "gate"
     onVisibleStagesChanged: if (!visibleStages.some(s => s.id === selected)) selected = visibleStages.some(s => s.id === "gate") ? "gate" : "input"

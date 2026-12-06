@@ -13,6 +13,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
   starts the new version and keeps your settings. If anything fails, the previous version is put back.
 - **Linux:** the package manager owns the install, so MicForge shows the update command (`paru -Syu
   micforge`) with a Copy button.
+- **Reorder your effects.** Drag effects in the chain (Effects page) into any order, or use "◀ Earlier" /
+  "Later ▶" (Ctrl+Left/Right on a focused tile). The core, Input → Noise Removal → Hum Removal → Low Cut → Voice
+  Gate, always runs first in that order (so the gate hears your clean voice) and Output with the limiter
+  always last. The order is saved, can be undone, and is part of presets; a change dips the sound for 10 ms
+  instead of clicking. Your plugins can go anywhere among the movable effects. With the default order the
+  sound is exactly as before (checked sample by sample).
 
 ## [0.3.2] - 2026-12-06
 

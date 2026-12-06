@@ -102,6 +102,17 @@ int main(int argc, char **argv) {
     }
     check(!c.importPreset(QUrl::fromLocalFile(home.filePath("junk.json"))).startsWith("Imported"), "a bad file is refused");
 
+    // ---- effect order
+    {
+        auto pos = [&](const char *k) { return c.params()->value(k).toDouble(); };
+        const double comp0 = pos("posComp"), eq0 = pos("posEq");
+        c.reorderEffects({"posEq", "posComp"}, "Move Equaliser");
+        check(pos("posEq") == 0 && pos("posComp") == 1 && pos("posAutoLevel") == 2 && pos("posReverb") == 11,
+              "effect order: the listed effects first, the rest keep their order after them");
+        c.undo();
+        check(pos("posComp") == comp0 && pos("posEq") == eq0 && pos("posAutoLevel") == 0, "effect order: one undo step restores it");
+    }
+
     // ---- global shortcuts and push-to-talk (fake desktop portal)
     check(fake && fake->binds == 0, "shortcuts: nothing is bound until switched on (no desktop dialog)");
     c.setShortcutsEnabled(true);
