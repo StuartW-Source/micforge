@@ -54,3 +54,7 @@ Findings: the zip lacked the Microsoft C++ runtime (0xC0000135 on a fresh Window
 restart: no reopen attempts while devices were gone, each stream reopened once when they returned. VB-CABLE
 4.5 adds two playback ends ("CABLE Input" and "CABLE In 16 Ch"); MicForge picks "CABLE Input".
 
+In-app update, tested 2026-12-06 in the VM: a local test release (`MICFORGE_UPDATE_URL` + `MICFORGE_UPDATE_CURRENT`
++ `MICFORGE_UPDATE_ALLOW_HTTP`, a Python http server on 192.168.122.1) offered the branch build; download
+verified (SHA-256), backup made, new version copied, restarted after 3 s, backup removed after 8 s, settings kept.
+

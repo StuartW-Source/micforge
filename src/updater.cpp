@@ -107,6 +107,9 @@ Updater::Updater(const QString &currentVersion, bool enabled, QObject *parent)
                                       QDir::toNativeSeparators(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/update.log"));
         qInfo("updates: %s", qPrintable(m_justUpdated));
     }
+    // Leftovers from an earlier download or install (the update step can't remove the folder its own script
+    // is in): nothing is in progress at start-up, so clear them.
+    QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/MicForge-update").removeRecursively();
     connect(&m_timer, &QTimer::timeout, this, &Updater::schedule);
     m_timer.setInterval(3600 * 1000); // look once an hour whether a day has passed
     if (m_enabled && m_autoCheck) {

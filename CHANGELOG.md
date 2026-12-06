@@ -2,6 +2,18 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
+## [Unreleased]
+
+### Added
+- **Update notifications.** MicForge asks once whether to check for updates (nothing is contacted before you
+  agree). Then it asks GitHub once a day and tells you when a new version is out, with "What's new" (the
+  release notes) and "Skip this version". Settings > Updates: on/off and "Check now".
+- **Windows: update from inside MicForge.** "Download and install" fetches the new version, checks it against
+  the SHA-256 GitHub publishes, and "Restart and install" swaps the program folder after MicForge closes,
+  starts the new version and keeps your settings. If anything fails, the previous version is put back.
+- **Linux:** the package manager owns the install, so MicForge shows the update command (`paru -Syu
+  micforge`) with a Copy button.
+
 ## [0.3.2] - 2026-12-06
 
 ### Fixed
