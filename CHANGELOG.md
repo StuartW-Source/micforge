@@ -2,7 +2,7 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
-## [Unreleased]
+## [0.3.3] - 2026-12-06
 
 ### Added
 - **Update notifications.** MicForge asks once whether to check for updates (nothing is contacted before you
