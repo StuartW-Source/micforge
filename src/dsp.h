@@ -764,7 +764,7 @@ private:
                     else speechRef *= speechDecay;
                     // "Loud" hiss: well above the room (26 dB), or, once your voice is known, within 22 dB of it and
                     // at least 14 dB above the room. Quiet "s" sounds of a close voice pass; distant voices' don't.
-                    const bool nearYou = speechRef > bbFloor * 20.0f && bbEnv > speechRef * 0.0794f && bbEnv > bbFloor * 5.0f;
+                    const bool nearYou = speechRef > bbFloor * 20.0f && bbEnv > speechRef * kNearYou && bbEnv > bbFloor * 5.0f;
                     const bool loud = (bbEnv > bbFloor * kRescueRatio || nearYou) && wordStartRescue;
                     const bool hiss = loud && tilt.below(0.1f) && zcRate > 5000.0f;
                     hissNow = hiss;
@@ -1133,6 +1133,7 @@ private:
     static constexpr float kRescueRatio = 20.0f; // 26 dB above the room
     float bbEnv = 0, bbFloor = 1.0f, bbAtk = 0, bbRel = 0, bbFall = 0, bbRise = 1, gRescueRel = 0;
     float speechRef = 0, speechDecay = 1;
+    static constexpr float kNearYou = 0.0794f; // within 22 dB of your recent speech peaks (28 and 32 dB tested: no difference)
     int farLeft = 0, farHoldSamples = 19200, rescueRun = 0, rescueSustain = 960, rescueLeft = 0, rescueMaxSamples = 7200;
     int farRun = 0, farCancelSamples = 2400;
     float zcRate = 0, zcCoef = 0.0021f, consonantMix = 0, cmAtk = 0, cmRel = 0;

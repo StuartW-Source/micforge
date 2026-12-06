@@ -84,7 +84,8 @@ def main():
         if fx[i] < peak - 30:
             quiet += 1
             continue
-        if quiet >= 30 and fx[i] > peak - 25 and i + 6 < m:
+        # a real phrase, not a click: speech level for at least 3 of the next 5 frames (30 of 50 ms)
+        if quiet >= 30 and fx[i] > peak - 25 and i + 6 < m and sum(1 for k in range(i, i + 5) if fx[k] > peak - 30) >= 3:
             ex = 10 * math.log10(sum(10 ** (fx[k] / 10) for k in range(i, i + 6)) / 6)
             ey = 10 * math.log10(sum(10 ** (fy[k] / 10) for k in range(i, i + 6)) / 6)
             loss = (ex + gain) - ey
@@ -134,18 +135,20 @@ def main():
 
     # Faults in the processed take.
     clip = sum(1 for v in y if abs(v) >= 0.999)
+    # Digital silence counts as a dropout only inside speech (between phrases the gate may output silence).
+    speech_set = set(speech)
     zr = drops = 0
-    for v in y:
+    for j, v in enumerate(y):
         if v == 0.0:
             zr += 1
         else:
-            if zr >= int(ry * 0.003):
+            if zr >= int(ry * 0.003) and ((j * 100) // ry - lag) in speech_set:
                 drops += 1
             zr = 0
     clicks = sum(1 for i in range(1, len(y)) if abs(y[i] - y[i - 1]) > 0.5)
     pk = max(abs(v) for v in y)
     print(f"processed peak {20 * math.log10(pk + 1e-12):.1f} dBFS; clipped samples {clip}; "
-          f"digital-silence gaps >= 3 ms {drops}; clicks {clicks}")
+          f"silent gaps >= 3 ms inside speech (gate shut or dropout) {drops}; clicks {clicks}")
 
     verdict = []
     if starts and worst_start > 6: verdict.append(f"a phrase start lost {worst_start:.0f} dB")
