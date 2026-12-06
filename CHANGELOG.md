@@ -2,7 +2,16 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); versions follow SemVer.
 
-## [Unreleased]
+## [0.3.2] - 2026-12-06
+
+### Fixed
+- **The Voice Gate closed in the middle of words** like "six, seven": the "s" has no bass, so the gate stopped
+  hearing you and its hold ran out. A hiss now keeps the gate open.
+- **Quiet "s" and "f" at the start of words** were cut. The word-start rescue also accepts a hiss close to
+  your own speech level (and well above the room), not only very loud ones.
+- **Word starts and loud speech opened the gate late (40-160 ms) after a Setup without other people
+  recorded**: the closeness rule was set too tight from your voice alone. Setup now leaves more room (run
+  Setup again to get the new value). Found by recording a user reading a test script on Windows and Linux.
 
 ### Added
 - **Windows test build** (Windows 10/11 x64), built by GitHub Actions. Uses the Windows audio system (WASAPI)
@@ -10,6 +19,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/); ve
   as their microphone. Noise Removal, all effects, VST3 plugins (inside MicForge), Setup, Mic Test,
   Diagnostics and start-at-login work as on Linux. Not yet on Windows: system-wide shortcuts, plugins in a
   separate process and plugin windows, LV2, an installer. See `docs/WINDOWS.md`.
+
+- Windows package: includes Microsoft's C++ runtime (it didn't start on a fresh Windows).
+- Tools: `tests/compare_takes.py` (raw vs processed recording checks) and `tests/gate_trace.cpp` (replay a
+  recording with saved settings and print every gate decision).
 
 ### Fixed (Windows test build)
 - **The audio streams were closed and reopened every 1-2 seconds** whenever something was missing or failing

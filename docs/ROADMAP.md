@@ -187,8 +187,21 @@ No dependency is added unless it clearly improves results; all data local and de
 GitHub Actions (build, tests, makepkg, namcap), CHANGELOG/versioning, README refresh, uninstall script,
 publish AUR packages (with approval).
 
+### Next — In-app update notifications and updater (requested 2026-12-06)
+MicForge tells you when a new version is out and, where the system allows it, updates itself.
+- **Check:** at start-up and once a day, ask GitHub for the latest release (`api.github.com/repos/StuartW-Source/
+  micforge/releases/latest`); an option in Settings to turn checks off (privacy: no data sent beyond the request
+  itself); the notice shows what's new (release notes) and is dismissible per version.
+- **Windows:** download the release zip (later the installer), verify it (SHA-256 published with the release;
+  later code signing), replace the program folder on the next start via a small updater step, keep settings.
+- **Linux (AUR):** a pacman-managed install must be updated by the package manager, not by MicForge: show
+  "Update available" with the command (`paru -Syu micforge`) or open the system's software updater; a
+  `~/.local` (install.sh) copy could update itself.
+- Open questions: signed releases/checksums in CI; how a failed update rolls back; beta channel.
+
 ### Phases 8–10 — Windows
 Feasibility (WASAPI backend + existing virtual cable as Path A), then native backend, then
 virtual-microphone driver research (Path B, SysVAD as reference only), installer and signing.
-See `docs/WINDOWS_RESEARCH.md`. **Phase 8 approved and started 2026-12-05** (virtual cable, GitHub Actions
+See `docs/WINDOWS_RESEARCH.md`. **Phase 8 approved and started 2026-12-05; first public Windows test build
+in 0.3.2** (virtual cable, GitHub Actions
 build, user tests on Windows 11): see `docs/WINDOWS.md`.
