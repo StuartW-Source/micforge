@@ -831,6 +831,21 @@ int main() {
         const auto ys = run(g, spray), yr = run(ref, spray);
         const double late = rmsDb(yr, 48000 + 250 * 48, 48000 + 400 * 48) - rmsDb(ys, 48000 + 250 * 48, 48000 + 400 * 48);
         check(late > 30, "word start: a long hiss with no voice is closed again within 250 ms (dB down)", late);
+        { // "six, seven": the gate is open from "six", the hold runs out during the "s" of "seven" (no bass, so the
+          // detector hears nothing). The hiss must keep the gate open.
+            std::vector<float> mono(static_cast<size_t>(L));
+            for (auto &x : mono) x = 0.001f * noise();
+            for (int i = 0; i < 12000; ++i) mono[size_t(48000 + i)] += vowel[size_t(i + 6000)];              // "six" (vowel)
+            for (int i = 0; i < 160 * 48; ++i) mono[size_t(48000 + 12000 + 2400 + i)] += 0.05f * hissHp.process(noise()); // 50 ms gap, then 160 ms "s"
+            for (int i = 0; i < 12000; ++i) mono[size_t(48000 + 12000 + 2400 + 160 * 48 + i)] += vowel[size_t(i + 6000)]; // "even"
+            std::vector<float> in(static_cast<size_t>(L) * 2); for (int i = 0; i < L; ++i) in[2 * size_t(i)] = mono[size_t(i)];
+            Params gs; gateParams(gs, true); gs.set(GateHold, 60); gs.set(GateRelease, 60);
+            Params rs; allOff(rs);
+            const auto a = run(rs, in), b = run(gs, in);
+            const int from = 48000 + 12000 + 2400 + 40 * 48, to = from + 100 * 48; // the middle of the "s"
+            const double lost = rmsDb(a, from, to) - rmsDb(b, from, to);
+            check(lost < 3, "word start: the gate stays open through an \"s\" in the middle of a phrase (dB lost)", lost);
+        }
         { // Someone across the room says a word starting with "s": their voice has no close-up bass.
             Biquad thin1, thin2; thin1.set(Biquad::HP, 48000, 400, 0.7071); thin2.set(Biquad::HP, 48000, 400, 0.7071);
             std::vector<float> mono(static_cast<size_t>(L));

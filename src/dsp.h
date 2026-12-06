@@ -482,6 +482,7 @@ public:
         vc.fs = fs; vc.shifter.setRate(fs); // allocate here, never on the audio thread
         bbAtk = onePole(0.3f, fs); bbRel = onePole(10.0f, fs); bbFall = onePole(50.0f, fs);
         bbRise = std::pow(10.0f, 3.0f / 20.0f / fs); // the room level may rise 3 dB per second
+        speechDecay = std::pow(10.0f, -3.0f / 20.0f / fs); // your speech level sinks 3 dB per second when you're quiet
         farHoldSamples = int(0.4f * fs); rescueSustain = int(0.020f * fs); rescueMaxSamples = int(0.150f * fs);
         farCancelSamples = int(0.050f * fs);
         zcCoef = 1.0f - onePole(10.0f, fs);
@@ -535,7 +536,7 @@ private:
         det.reset();
         tilt.reset();
         gateIsOpen = false; gateHoldLeft = 0; gateGainDb = 0;
-        bbEnv = 0; bbFloor = 1.0f; farLeft = 0; rescueRun = 0; rescueLeft = 0; rescueAllowed = false; rescueClosing = false; rescueFired = false; farRun = 0; zcRate = 0;
+        bbEnv = 0; bbFloor = 1.0f; farLeft = 0; rescueRun = 0; rescueLeft = 0; rescueAllowed = false; rescueClosing = false; rescueFired = false; farRun = 0; zcRate = 0; speechRef = 0;
         gDelay.fill(0); gPos = 0;
         vIn.fill(0); vOut.fill(0); vPos = 0; vadHold = 0;
         frameMax = 0; frameCount = 0; swSum = swSq = 0; swFrames = 0; swHead = swCount = 0; floorValid = false;
@@ -746,6 +747,7 @@ private:
                     voiceOk = vadHold > 0;
                 }
                 const bool closeOpen = !closeCheck || (tiltBrighter ? tilt.below(tiltOpenPow) : tilt.above(tiltOpenPow));
+                bool hissNow = false;
 
                 // Word-start rescue. Words that start with a hiss ("s", "f", "h", "sh", "th") have almost no
                 // bass, so a detector tuned to the bass of your voice, and the closeness check, only react
@@ -756,16 +758,25 @@ private:
                 {
                     if (!gateIsOpen && env > effOpenLin && !closeOpen) farLeft = farHoldSamples;
                     else if (farLeft > 0) --farLeft;
-                    const bool loud = bbEnv > bbFloor * kRescueRatio && wordStartRescue;
+                    // Your recent speech level (full range, on what the gate hears): rises with your voice while the
+                    // gate is open, sinks slowly (~3 dB/s) otherwise.
+                    if (gateIsOpen && bbEnv > speechRef) speechRef = bbEnv;
+                    else speechRef *= speechDecay;
+                    // "Loud" hiss: well above the room (26 dB), or, once your voice is known, within 22 dB of it and
+                    // at least 14 dB above the room. Quiet "s" sounds of a close voice pass; distant voices' don't.
+                    const bool nearYou = speechRef > bbFloor * 20.0f && bbEnv > speechRef * 0.0794f && bbEnv > bbFloor * 5.0f;
+                    const bool loud = (bbEnv > bbFloor * kRescueRatio || nearYou) && wordStartRescue;
+                    const bool hiss = loud && tilt.below(0.1f) && zcRate > 5000.0f;
+                    hissNow = hiss;
                     if (loud) {
-                        if (rescueRun == 0) rescueAllowed = farLeft == 0 && !gateIsOpen && voiceOk;
+                        if (rescueRun == 0) rescueAllowed = farLeft == 0 && voiceOk; // also when the gate closes mid-hiss
                         ++rescueRun;
                     } else {
                         rescueRun = 0;
                     }
                     // Only for hiss-like sounds (treble at least 10 dB above bass): a voice's vowels go through
                     // the normal checks.
-                    if (rescueAllowed && !rescueFired && rescueRun >= rescueSustain && !gateIsOpen && tilt.below(0.1f) && zcRate > 5000.0f) {
+                    if (rescueAllowed && !rescueFired && rescueRun >= rescueSustain && !gateIsOpen && hiss) {
                         rescueLeft = rescueMaxSamples; rescueFired = true; farRun = 0;
                     }
                     if (!loud) rescueFired = false;
@@ -784,7 +795,10 @@ private:
                 } else if (rescueLeft > 0) {
                     if (--rescueLeft == 0) rescueClosing = true; // never confirmed: close quickly
                 } else if (env < effCloseLin) {
-                    if (gateHoldLeft > 0) --gateHoldLeft;
+                    // Your hiss consonants ("s" in "six, seven") have no bass, so the detector doesn't hear them:
+                    // while one goes on, keep holding, so the gate doesn't close in the middle of a word.
+                    if (gateIsOpen && hissNow) gateHoldLeft = gateHoldSamples;
+                    else if (gateHoldLeft > 0) --gateHoldLeft;
                     else gateIsOpen = false;
                 } else if (gateIsOpen && voiceOk) {
                     // Above the close level: keep holding. With the voice detector on, only while it still
@@ -1118,6 +1132,7 @@ private:
     // Word-start rescue (see the gate). Full-range envelope and its room level, both on the gate's input.
     static constexpr float kRescueRatio = 20.0f; // 26 dB above the room
     float bbEnv = 0, bbFloor = 1.0f, bbAtk = 0, bbRel = 0, bbFall = 0, bbRise = 1, gRescueRel = 0;
+    float speechRef = 0, speechDecay = 1;
     int farLeft = 0, farHoldSamples = 19200, rescueRun = 0, rescueSustain = 960, rescueLeft = 0, rescueMaxSamples = 7200;
     int farRun = 0, farCancelSamples = 2400;
     float zcRate = 0, zcCoef = 0.0021f, consonantMix = 0, cmAtk = 0, cmRel = 0;

@@ -238,7 +238,9 @@ inline SeparationResult analyseSeparation(const std::vector<float> &room, const 
         if (yt.size() > 20) {
             res.youTilt = percentile(yt, 0.50f);
             // From your voice alone: a little below your typical vowels (others usually sound thinner).
-            res.tiltThreshold = std::round((percentile(yt, 0.30f) - 2.0f) * 2) / 2;
+            // From your voice alone (no recording of others): low enough that the start of your vowels and your
+            // louder, brighter speech pass (30th percentile - 2 dB opened 40-160 ms late on a user's take).
+            res.tiltThreshold = std::round((percentile(yt, 0.10f) - 3.0f) * 2) / 2;
             if (res.hadOthers) {
                 const auto ot = speechTilts(others, fs, roomBroad);
                 if (ot.size() > 20) {
