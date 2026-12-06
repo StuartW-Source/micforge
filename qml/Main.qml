@@ -331,6 +331,12 @@ ApplicationWindow {
                         n.push({ kind: "danger", text: "Your settings file couldn't be read, so defaults are in use. A copy of the damaged file was kept at " + controller.damagedSettingsCopy + ".", action: "" })
                     if (controller.engineState === "reconnecting" && controller.engineError !== "")
                         n.push({ kind: "warn", text: "Waiting for the audio system: " + controller.engineError + ". MicForge will connect automatically.", action: "Retry now" })
+                    if (updater.askPermission)
+                        n.push({ kind: "info", text: "Check for MicForge updates automatically? Once a day MicForge would ask GitHub whether there's a new version. Nothing about you is sent.", action: "Yes, check", action2: "No thanks" })
+                    if (updater.showNotice)
+                        n.push({ kind: "info", text: "MicForge " + updater.latestVersion + " is available (you have " + updater.currentVersion + ").", action: "What's new", action2: "Skip this version" })
+                    if (updater.justUpdated !== "")
+                        n.push({ kind: "info", text: updater.justUpdated, action: "OK", action2: "" })
                     if (controller.engineWarning !== "")
                         n.push({ kind: "warn", text: controller.engineWarning, action: "" })
                     if (controller.muted)
@@ -368,15 +374,29 @@ ApplicationWindow {
                             wrapMode: Text.WordWrap
                         }
                         PillButton {
+                            visible: (modelData.action2 || "") !== ""
+                            text: modelData.action2 || ""
+                            implicitHeight: Theme.controlHeightSm
+                            onClicked: {
+                                switch (modelData.action2) {
+                                case "No thanks": updater.autoCheck = false; break
+                                case "Skip this version": updater.skipThisVersion(); break
+                                }
+                            }
+                        }
+                        PillButton {
                             visible: modelData.action !== ""
                             text: modelData.action
                             implicitHeight: Theme.controlHeightSm
                             onClicked: {
                                 switch (modelData.action) {
+                                case "Yes, check": updater.autoCheck = true; return
+                                case "What's new": updateDialog.open(); return
+                                case "OK": if (updater.justUpdated !== "") { updater.dismissJustUpdated(); return } break
                                 case "Retry now": controller.restartEngine(); break
                                 case "Unmute": controller.muted = false; break
                                 case "Turn processing back on": controller.setParam("bypass", 0); break
-                                case "OK": controller.dismissProfileNotice(); break
+                                case "OK": controller.dismissProfileNotice(); break // (profile notice)
                                 case "Run Setup": win.openSetup(); break
                                 case "Dismiss": controller.dismissPresetNotice(); break
                                 default: controller.requestRestart(false)
@@ -406,6 +426,7 @@ ApplicationWindow {
     }
 
     VoiceSetup { id: voiceSetup }
+    UpdateDialog { id: updateDialog }
     EffectLibrary {
         id: library
         stages: win.stageDefs
@@ -434,5 +455,6 @@ ApplicationWindow {
         }
         if (initialSetup) voiceSetup.open()
         if (initialLibrary) library.open()
+        if (initialUpdateDialog) updateDialog.open()
     }
 }

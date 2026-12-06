@@ -47,6 +47,42 @@ Flickable {
 
         Card {
             Layout.fillWidth: true
+            title: "Updates"
+            subtitle: "Once a day MicForge can ask GitHub whether there's a new version. Nothing about you is sent."
+            SettingRow {
+                title: "Check for updates automatically"
+                sub: "You have MicForge " + updater.currentVersion + ". Last checked: " + updater.lastChecked + "."
+                checked: updater.autoCheck
+                enabledRow: !controller.safeMode
+                onToggled: (on) => updater.autoCheck = on
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.sp2
+                PillButton {
+                    text: updater.state === "checking" ? "Checking…" : "Check now"
+                    enabled: updater.state !== "checking" && !controller.safeMode
+                    implicitHeight: Theme.controlHeightSm
+                    onClicked: updater.checkNow()
+                }
+                PillButton {
+                    visible: updater.latestVersion !== "" && updater.state !== "upToDate"
+                    text: "What's new in " + updater.latestVersion
+                    implicitHeight: Theme.controlHeightSm
+                    onClicked: updateDialog.open()
+                }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: updater.message
+                    color: updater.state === "error" ? Theme.danger : Theme.textDim
+                    font.pixelSize: Theme.fsSmall
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true
             title: "Keyboard shortcuts in any app"
             subtitle: "Mute, push-to-talk or switch voices while you're in a game or another window. Your desktop asks you to confirm the keys the first time."
             SettingRow {
